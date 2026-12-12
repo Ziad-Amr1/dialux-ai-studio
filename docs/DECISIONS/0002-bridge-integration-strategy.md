@@ -1,16 +1,21 @@
 # ADR-0002: DIALux bridge integration strategy
 
-Status: **proposed — pending Phase 1 experiments**
+Status: **accepted (provisional) — 2026-12-13**, supersedes the 2026-12-12 proposal. Re-open when any trigger in "Review triggers" fires.
 
 ## Context
-No public automation API found. Options: A file exchange + exports; B UI Automation; C in-process use of internal .NET interfaces
-(DIALux is a .NET 8 app with separable `*.Interfaces` assemblies). See `SYSTEM_ARCHITECTURE.md`.
+No public automation API exists. Phase 1 evidence (`docs/reports/INTEGRATION_STRATEGY_COMPARISON.md`):
+A file exchange is feasible and safe but limited; B UI Automation is the only non-private route that can trigger native calculation but is unverified on this build; C native .NET (startup hook / isolated host) is the most capable but depends on private interfaces, third-party knowledge obtained by decompilation, and Terms §5(4) ("no modification, no decompiling or other reverse engineering") whose application to hooks/reflection is unclear.
 
-## Decision (provisional)
-Bridge is a .NET 8 (`net8.0-windows`) process behind a backend-agnostic `IDialuxBackend` with capability flags.
-Implement A and B first. C is considered only after EULA review (Phase 1.2), runs in an isolated dedicated DIALux process,
-is opt-in, version-gated, and lives behind the same interface so it can be removed without touching the MCP server.
+## Decision
+1. Adopt a **Hybrid architecture**: `IDialuxBackend` with capability flags; backends `FileExchangeBackend` (A) and `UiAutomationBackend` (B) are the implementation targets for Phases 2–5.
+2. **Backend C is not implemented.** It stays a documented option behind **Gate G-LEGAL** (written clarification from DIAL, or legal advice) *and* an owner decision, and would be a separate, opt-in, version-gated component.
+3. No generic reflection/"call any method" RPC will ever be exposed to agents; any future C backend must expose an allow-listed set of operations.
+4. Phase 2 starts only after the Phase 1 review and experiments E-002/E-004 (see roadmap).
 
 ## Consequences
-Honest capability reporting per backend; slower initial progress; avoids premature coupling to unsupported internals.
-Revisit when Phase 1 exit criteria are met.
+- Slower to the full vision; weaker for result extraction until report-export formats are catalogued.
+- Licensing position stays defensible; the architecture does not preclude C.
+- Per-build UI maps and compatibility tests become a core cost.
+
+## Review triggers
+E-002 shows no usable UIA tree; STF/IFC round-trip too lossy; DIAL answers the licensing questions (either way); DIALux changes build; a supported API appears.

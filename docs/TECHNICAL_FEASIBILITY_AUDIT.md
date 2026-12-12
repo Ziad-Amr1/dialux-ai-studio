@@ -123,3 +123,43 @@ To do (Phase 1.1): clone read-only into an isolated directory, review license/se
 Full automation is **plausible but unproven**. The most defensible path, ordered by safety:
 (1) file-exchange (IFC/DXF/STF) + UI automation + exported results; then, only after legal review and with
 an isolated-process design, (2) a version-gated .NET bridge to internal interfaces. Detailed plan: `IMPLEMENTATION_ROADMAP.md`.
+
+---
+
+# Phase 1 Update (2026-12-13)
+
+Supersedes parts of the Phase 0 text above where noted. Detailed evidence: `docs/reports/` (see `PHASE1_EXECUTIVE_SUMMARY.md`).
+
+## Corrections to Phase 0
+- §3 row 13 (STF): the UI resources contain "Load STF file" / "Save STF file" and an `_STF file...` menu item → **STF import and export are present in this build (VERIFIED-STATIC, UI strings)**. Web summaries claiming STF was dropped are wrong for this build. Content fidelity remains UNVERIFIED.
+- §3 row 16: still no public CLI/API found; the `.evo` registry open-command (`DIALux.exe "%1"`) is the only file-argument evidence (registered, not tested).
+- §5 Licensing: **resolved to evidence** — see `LICENSING_INVESTIGATION.md`. Key: §5(4) prohibits decompiling/RE/modification; automation and API use are not addressed.
+- §4 open-source: now reviewed (README/tree/selected source, read-only) in `OPEN_SOURCE_MCP_REVIEW.md`; five projects, none verified by us.
+
+## Updated capability matrix (changes only)
+| # | Capability | New evidence | New status |
+|---|---|---|---|
+| 2 | Launch / detect | `.evo` open-command registered; `uia_dump.ps1` reports `NOT_RUNNING` correctly | detection script verified for absence; positive path BLOCKED (needs interactive session) |
+| 3 | Open existing project | Registry shell command | UNVERIFIED (registered) |
+| 13 | STF import **and export** | UI strings | present (static); fidelity UNVERIFIED |
+| 14 | IFC import (wizard w/ content selection) and export | UI strings | present (static) |
+| 15 | DWG/DXF | plan import and CAD export strings | present (static); DWG is an underlay |
+| 17 | UI Automation | Third-party claim on 5.14.0.5; own tree not seen | UNVERIFIED (BLOCKED) |
+| 8–9 | Native calculation / results | Calculation engine is a separate process `Dialux.ExtProcCalc.exe` (VERIFIED-STATIC); third parties claim native calc via in-process access on 5.14.1.2 | UNVERIFIED; legal gate for the in-process route |
+| 18 | Revit Bridge | Terms §7: official paid "pro feature", needs Revit | Mechanism unknown; not a third-party path |
+| new | Luminaire layout script warning | Layout files "may contain executable code" | Security note: never import untrusted layouts |
+
+## New / updated risks
+| ID | Risk | Mitigation |
+|---|---|---|
+| R10 | Terms §5(4) forbids RE; in-process knowledge from third parties derives from decompilation | Gate G-LEGAL; no use of such knowledge until DIAL clarifies |
+| R11 | Third-party tools target other builds (`5.14.0.6`, `5.14.0.5`, `5.13.0.9593`) | Our build `5.14.1.2`; only one repo claims it; treat as hint |
+| R12 | Single-hardware licence blocks CI/VM farms | Local-only integration tests |
+| R13 | Reflection-RPC style bridges give agents unbounded power | Allow-listed operations only |
+| R14 | UIA depends on locale/AutomationIds | Per-build UI maps, English UI first, read-back verification |
+
+## Unresolved questions (updated)
+Closed: Q3 (STF present in UI), Q8 (Terms located and read). Still open: Q1 (file-arg behaviour), Q2 (`.evo` container), Q4 (machine-readable exports), Q5 (`DialComService` role — not probed), Q6 (Revit Bridge schema), Q7 (AutomationIds), Q9 (version mapping). New: Q10 DIAL's position on automation/in-process hooks; Q11 STF specification availability; Q12 whether `Save STF`/IFC export include luminaires and results.
+
+## Conclusion (revised)
+Recommended path: **Hybrid** — file exchange (A) + UI Automation (B) first; native .NET (C) only after written clearance. See `INTEGRATION_STRATEGY_COMPARISON.md` and ADR-0002/0003. Smallest proving experiment: E-002 then E-004 (`PHASE1_EXECUTIVE_SUMMARY.md` §5).

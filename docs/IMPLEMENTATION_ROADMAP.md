@@ -4,37 +4,35 @@ Each phase has **exit criteria** that must be demonstrated by a reproducible tes
 (see `TESTING_STRATEGY.md`). A feature is not "done" until its capability row in
 `TECHNICAL_FEASIBILITY_AUDIT.md` moves to *verified*.
 
-Current position: **Phase 0 complete (this commit); Phase 1 partially done (static audit).**
+Current position: **Phase 0 complete; Phase 1 static investigation complete (2026-12-13), experiments E-002..E-007 awaiting user-made disposable project; Phase 2 not started.**
 
 ## Phase 0 — Repository & environment ✅ (this commit)
 - Git repo, directory layout, `.gitignore/.gitattributes/.editorconfig`, `pyproject.toml` (ruff/pytest config), CI skeleton, docs, ADR-0001/0002.
 - Exit: `git status` clean; `scripts/validate_repo.ps1` passes.
 - Not done: .NET solution (created in Phase 2 once the bridge approach is chosen); virtualenv.
 
-## Phase 1 — Feasibility & reverse engineering (partially done)
-Done: install inventory, assembly inventory (static), toolchain report.
-Remaining (all non-destructive, on disposable copies):
-1. 1.1 Read-only audit of open-source references (clone to scratch dir, no execution).
-2. 1.2 Read the EULA/licence terms; record in ADR; decide legal envelope.
-3. 1.3 Create a *new empty* project manually in the UI, save it, inspect file container format (zip? XML?). Store only synthetic fixtures.
-4. 1.4 Launch DIALux via script; record whether file argument opens a project; detect window/process; record startup dialogs.
-5. 1.5 UI Automation tree dump (read-only) to assess AutomationIds.
-6. 1.6 Catalogue export formats (reports, IFC, DXF) on a synthetic room.
-7. 1.7 Test STF import with a hand-written minimal STF.
-8. 1.8 Metadata-only (System.Reflection.Metadata / MetadataLoadContext) dump of interface members → `docs/reports/`.
-- Exit: every capability row has evidence-backed status; Feasibility report v2; ADR-0002 finalised.
+## Phase 1 — Feasibility & investigation (static part ✅ done 2026-12-13; experiments pending)
+Done (see `docs/reports/`): licence review, open-source review (read-only), local ecosystem review, static interchange/.NET/UIA analysis, strategy comparison, ADR-0002/0003.
+Remaining, all non-destructive, on user-made disposable projects (user action needed):
+- **E-002** UIA tree dump of a running DIALux (`scripts/uia_dump.ps1`, read-only) — proves detection, window/menu discovery, AutomationId availability.
+- **E-003** Launch via file association / `DIALux_x64.exe "<copy>.evo"`; record dialogs, timing, window title/dirty flag.
+- **E-004** STF save → load round-trip (no format spec assumed; record what survives).
+- **E-005** IFC export/import round-trip.
+- **E-006** Calculation + report export: catalogue formats (PDF, Excel/CSV/XML?) and which numbers they carry.
+- **E-007** CAD (DXF) export contents.
+- **L-1** Send the six licensing questions to DIAL (owner decision) — **Gate G-LEGAL** stays closed until answered.
+- **L-2** Confirm ownership/licence of reuse candidates (owner).
+Exit: every capability row has evidence-backed status; Feasibility audit v3; review of Phase 1 by the owner. **Phase 2 does not start before this review.**
 
-## Phase 2 — Native bridge prototype
-- `src/dialux-bridge/` .NET 8 solution (`net8.0-windows`), JSON-RPC (stdio or named pipe) contract with versioned schema.
-- Commands: `detect`, `version`, `launch`, `attach`, `list_open_projects`, `open_project(copy)`, `inspect_project` (as far as Phase 1 permits).
-- Structured error taxonomy; state-change verification (re-read after action).
-- Exit: integration test passes against installed build on a synthetic fixture.
-
+## Phase 2 — Bridge prototype (starts after Phase 1 review)
+- `src/dialux-bridge/` .NET 8 (`net8.0-windows`), BCL-only Core (permissions, tool/status/error contract, pipe framing, endpoint-ownership guard) modelled on `revit-ai-agent` Core **once its licence is confirmed**, otherwise re-implemented from the documented pattern.
+- Backends: `FileExchangeBackend` (A: workspace, copy/backup, STF/IFC/DXF read, export collection), `UiAutomationBackend` (B: detect, attach, window/menu map, open/import/export, read-back verification). **No native backend.**
+- Per-build UI maps (`ui-maps/5.14.1.2.json`) and capability flags; English UI first.
+- Exit: integration test on a synthetic fixture: launch → open copy → read title/state → import STF → verify room count → export → collect file.
 ## Phase 3 — MCP server foundation
-- `src/mcp-server/` Python, official MCP SDK; stdio transport.
-- Read-only tools first (`dialux_detect_installation`, `dialux_get_status`, `dialux_inspect_project`…), pydantic schemas, request IDs, structured JSON logging to `logs/`.
-- Exit: tested with an MCP client (MCP Inspector + one agent client); unit tests with a fake bridge.
-
+- `src/mcp-server/` Python, installed `mcp` SDK + `pydantic` (no new dependencies), stdio; skeleton adapted from `rhino` MCP server **without** any code-execution endpoint; `path_security` confinement adapted from `RevitAI_Studio` (MIT, attribution).
+- Read-only tools first; approval-token mechanism designed here (operation-hash bound, single use).
+- Exit: tested with an MCP client; unit tests with a fake bridge.
 ## Phase 4 — Project creation & modification
 - Mandatory pre-write backup, approval gate, dry-run diff, post-write verification.
 - Geometry via the verified path (IFC/DXF/STF import or API); luminaire insertion/config.
@@ -57,15 +55,23 @@ Remaining (all non-destructive, on disposable copies):
 ## Phase 8 — Production readiness
 - Compatibility matrix + runtime gate, hardening, installer/packaging, docs, recovery/rollback drills, licence finalisation.
 
-## Prioritized next steps (immediate)
-1. **Create a disposable test project** (manual, synthetic; not committed with proprietary data) — unblocks 1.3–1.7.
-2. **Read EULA** (1.2) before any in-process experiment.
-3. **Dump UIA tree + launch behaviour** (1.4, 1.5): decides fallback viability cheaply.
-4. **Audit the two open-source references** read-only (1.1).
-5. **STF minimal import experiment** (1.7): cheapest route to geometry+luminaires if supported.
-6. **Metadata dump** of interface assemblies (1.8).
-7. Only then pick ADR-0002 option and start Phase 2.
+## Prioritized next steps (post-Phase-1 review)
+1. **Owner:** create disposable `scratch_phase1.evo`; run **E-002** (UIA dump) and **E-003**.
+2. **Owner:** decide whether to send licensing questions to DIAL (L-1); approve/deny sandboxed deeper reading of third-party sources.
+3. **Owner:** confirm sibling-repo licences/ownership (L-2).
+4. **E-004/E-005/E-006**: round-trips and report-format catalogue → decides how results will be extracted.
+5. Review Phase 1 → freeze ADR-0002 → start Phase 2 (A+B backends).
+6. Phase 3 can begin in parallel with fake-bridge unit tests once the tool contract is stable (no DIALux needed).
+
+## Reuse tasks from local ecosystem review
+- R-1 permission/status/error contract ← `revit-ai-agent` Core (licence pending)
+- R-2 path confinement ← `RevitAI_Studio` `path_security.py` (MIT)
+- R-3 MCP server skeleton ← `rhino` (MIT; drop `exec`)
+- R-4 solver-wrapper + result-parse + standards benchmark pattern ← `isimpa-ai-mcp` (MIT)
+- Each adoption logged via ADR note (origin, commit, path, licence).
 
 ## Resolved decisions to date
-- Python MCP server + C# bridge split (given by project brief); bridge mechanism **undecided** (ADR-0002).
-- Licence **undecided** (ADR-0001).
+- Python MCP server + C# bridge split (brief).
+- Bridge strategy: Hybrid A+B, C gated (ADR-0002).
+- Legal gate and reuse policy (ADR-0003).
+- Repository licence **undecided** (ADR-0001).
