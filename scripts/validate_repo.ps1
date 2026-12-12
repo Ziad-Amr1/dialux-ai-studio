@@ -15,14 +15,15 @@ foreach ($d in 'src/mcp-server','src/dialux-bridge','src/project-engine','src/ge
   Check (Test-Path (Join-Path $root $d)) "dir: $d" }
 
 # Markdown relative links resolve
-Get-ChildItem $root -Recurse -Filter *.md -File | Where-Object FullName -notmatch '\\\.git\\' | ForEach-Object {
-  $dir = $_.DirectoryName
-  [regex]::Matches((Get-Content $_.FullName -Raw), '\]\((?!https?:|#|mailto:)([^)#\s]+)') | ForEach-Object {
-    $t = $_.Groups[1].Value
-    Check (Test-Path (Join-Path $dir $t)) "link: $($_.Value) in $($_.FullName.Substring($root.Length+1))" } } | Where-Object { $_ -like 'FAIL*' }
-
+foreach ($md in Get-ChildItem $root -Recurse -Filter *.md -File | Where-Object FullName -notmatch '\\\.git\\') {
+  $text = [IO.File]::ReadAllText($md.FullName)
+  foreach ($m in [regex]::Matches($text, '\]\((?!https?:|#|mailto:)([^)#\s]+)')) {
+    Check (Test-Path (Join-Path $md.DirectoryName $m.Groups[1].Value)) "link $($m.Groups[1].Value) in $($md.Name)"
+  }
+}
 # No forbidden files tracked/staged candidates
 $bad = Get-ChildItem $root -Recurse -File -Include *.evo,*.dlx,*.opk2,*.env,*.pfx -ErrorAction SilentlyContinue | Where-Object FullName -notmatch '\\\.git\\'
 Check ($bad.Count -eq 0) 'no proprietary/secret file types present'
 
 if ($fail) { "`n$fail check(s) failed"; exit 1 } else { "`nAll checks passed" }
+
