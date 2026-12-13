@@ -55,6 +55,9 @@ Exit: every capability row has evidence-backed status; Feasibility audit v3; rev
 ## Phase 8 — Production readiness
 - Compatibility matrix + runtime gate, hardening, installer/packaging, docs, recovery/rollback drills, licence finalisation.
 
+## Experiment results 2026-12-13
+First real-project run: process detection and .evo container validation implemented and tested; UI experiments E-007..E-010 **blocked by desktop isolation** (see docs/reports/FIRST_REAL_PROJECT_EXPERIMENT.md). New top task: **T-0 obtain interactive-desktop access** (user-run scripts or a shared-desktop harness).
+
 ## Prioritized next steps (post-Phase-1 review)
 1. **Owner:** create disposable `scratch_phase1.evo`; run **E-002** (UIA dump) and **E-003**.
 2. **Owner:** decide whether to send licensing questions to DIAL (L-1); approve/deny sandboxed deeper reading of third-party sources.

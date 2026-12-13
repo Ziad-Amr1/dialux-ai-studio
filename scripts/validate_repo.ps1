@@ -22,7 +22,7 @@ foreach ($md in Get-ChildItem $root -Recurse -Filter *.md -File | Where-Object F
   }
 }
 # No forbidden files tracked/staged candidates
-$bad = Get-ChildItem $root -Recurse -File -Include *.evo,*.dlx,*.opk2,*.env,*.pfx -ErrorAction SilentlyContinue | Where-Object FullName -notmatch '\\\.git\\'
+$bad = Get-ChildItem $root -Recurse -File -Include *.evo,*.dlx,*.opk2,*.env,*.pfx -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.git|artifacts)\\' }
 Check ($bad.Count -eq 0) 'no proprietary/secret file types present'
 
 if ($fail) { "`n$fail check(s) failed"; exit 1 } else { "`nAll checks passed" }

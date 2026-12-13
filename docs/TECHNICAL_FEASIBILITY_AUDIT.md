@@ -163,3 +163,17 @@ Closed: Q3 (STF present in UI), Q8 (Terms located and read). Still open: Q1 (fil
 
 ## Conclusion (revised)
 Recommended path: **Hybrid** — file exchange (A) + UI Automation (B) first; native .NET (C) only after written clearance. See `INTEGRATION_STRATEGY_COMPARISON.md` and ADR-0002/0003. Smallest proving experiment: E-002 then E-004 (`PHASE1_EXECUTIVE_SUMMARY.md` §5).
+
+---
+
+# Experiment Update (2026-12-13): first real project
+Details: `docs/reports/FIRST_REAL_PROJECT_EXPERIMENT.md`.
+| # | Capability | New evidence | Status |
+|---|---|---|---|
+| 1/2 | Detect running DIALux, PID, version, responsiveness | Live: PIDs 25016/26224, 5.14.1.2, responding | **VERIFIED (implemented + tested)** |
+| 2 | Main window / title | empty in agent session | BLOCKED: agent runs on an isolated desktop (EnumWindows = 0 windows) |
+| 5 | Inspect project objects | `.evo` is a ZIP; ArchiveInfo/thumbnails/OutputSettings readable; objects are in binary `ProjectData.dat` | container VERIFIED; contents UNVERIFIED (not decoded) |
+| 9 | Results exist in project | `Project/Results/*/Dataillumqt0.rsl` (binary) in 2 groups | presence VERIFIED; values not read |
+| 12 | Safe save/backup | file-level copy + SHA-256 verified original untouched | VERIFIED (file level) |
+| 8, 13, 17 | Calculate, STF round-trip, UIA | not possible from the agent desktop | BLOCKED |
+New risk R15: agent cannot reach the user's desktop ? UI automation must run in the user's session.
