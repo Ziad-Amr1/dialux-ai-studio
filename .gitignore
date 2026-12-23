@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -48,6 +48,9 @@ artifacts/*
 *.opk2
 tests/fixtures/private/
 docs/reports/*.local.*
+
+# Local UIA dumps / scratch
+uia_*.txt
 
 # OS
 Thumbs.db

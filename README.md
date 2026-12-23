@@ -1,16 +1,16 @@
-# DIALux AI Studio
+﻿# DIALux AI Studio
 
-AI automation and MCP integration layer for **DIALux evo** — *pre-alpha, documentation & feasibility phase.*
+AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha, documentation & feasibility phase.*
 
 > **Honest status:** nothing in this repository automates DIALux yet. No capability is verified at runtime.
 > See [`docs/TECHNICAL_FEASIBILITY_AUDIT.md`](docs/TECHNICAL_FEASIBILITY_AUDIT.md) for what is known.
 
 ## Target
-Python MCP server ⇄ C#/.NET 8 DIALux bridge ⇄ DIALux evo, with geometry, lighting, QA and evidence engines.
+Python MCP server â‡„ C#/.NET 8 DIALux bridge â‡„ DIALux evo, with geometry, lighting, QA and evidence engines.
 Native DIALux calculations only.
 
 ## Layout
-`docs/` documentation & ADRs · `src/` components (placeholders only) · `tests/` · `scripts/` · `research/experimental/` isolated RE code ·
+`docs/` documentation & ADRs Â· `src/` components (placeholders only) Â· `tests/` Â· `scripts/` Â· `research/experimental/` isolated RE code Â·
 `logs/`, `artifacts/` (git-ignored output).
 
 ## Start here
@@ -22,5 +22,5 @@ powershell -NoProfile -File scripts/inspect_dialux_install.ps1
 powershell -NoProfile -File scripts/validate_repo.ps1
 ```
 
-## Licence
-Undecided — see [ADR-0001](docs/DECISIONS/0001-licence-undecided.md).
+## License
+MIT ? see [LICENSE](LICENSE). Note: this license covers original code in this repo; DIALux/DIAL and their assets remain property of their respective owners.

@@ -13,6 +13,7 @@ It never writes to the inspected file and refuses to open anything that is not a
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -122,3 +123,91 @@ def inspect_evo(path: str | Path) -> EvoInventory:
         result_groups=groups,
         has_project_data=has_data,
     )
+
+
+_IMAGE_MAGIC = {
+    b"\x89PNG\r\n\x1a\n": ".png",
+    b"\xff\xd8\xff": ".jpg",
+    b"GIF87a": ".gif",
+    b"GIF89a": ".gif",
+}
+_SKIP_SUFFIXES = (".dat", ".rsl")
+
+
+def _sniff_extension(data: bytes) -> str | None:
+    for magic, ext in _IMAGE_MAGIC.items():
+        if data.startswith(magic):
+            return ext
+    return None
+
+
+def _classify(name: str, data: bytes) -> tuple[str, str] | None:
+    lowered = name.lower()
+    if lowered.endswith(".xml"):
+        return "xml", ".xml"
+    if lowered.endswith(".json"):
+        return "json", ".json"
+    if lowered.endswith(_SKIP_SUFFIXES):
+        return None
+    ext = _sniff_extension(data)
+    if ext:
+        return "image", ext
+    return None
+
+
+def _safe_relative(name: str) -> Path:
+    parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".", "..")]
+    if not parts:
+        raise EvoArchiveError(f"unsafe archive entry: {name!r}")
+    return Path(*parts)
+
+
+def extract_readable(path: str | Path, out_dir: str | Path) -> dict:
+    """Copy only text (XML/JSON) and image entries of an .evo to ``out_dir``.
+
+    Binary payloads (``*.dat``, ``*.rsl``, ``ScenegraphScene``) are skipped on purpose:
+    they are undocumented and out of scope until ADR-0003 is lifted. Entry names are
+    sanitised so extraction can never escape ``out_dir``.
+    """
+    p = Path(path)
+    if not p.is_file() or not zipfile.is_zipfile(p):
+        raise EvoArchiveError(f"not a ZIP container: {p}")
+    destination = Path(out_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve()
+    extracted: list[dict] = []
+    with zipfile.ZipFile(p, "r") as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            data = archive.read(info.filename)
+            classified = _classify(info.filename, data)
+            if classified is None:
+                continue
+            kind, ext = classified
+            rel = _safe_relative(info.filename)
+            if rel.suffix.lower() != ext:
+                rel = rel.with_suffix(rel.suffix + ext)
+            target = (root / rel).resolve()
+            if root not in target.parents and target != root:
+                raise EvoArchiveError(f"unsafe archive entry: {info.filename!r}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            extracted.append(
+                {
+                    "entry": info.filename,
+                    "file": str(target),
+                    "kind": kind,
+                    "size": len(data),
+                }
+            )
+    manifest = {
+        "source_evo": str(p),
+        "out_dir": str(destination),
+        "entry_count": len(extracted),
+        "extracted": extracted,
+    }
+    (destination / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+    return manifest

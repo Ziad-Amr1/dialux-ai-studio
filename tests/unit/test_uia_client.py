@@ -1,0 +1,93 @@
+"""UI bridge tests: allow-list, path confinement, and JSON contract (no DIALux needed)."""
+
+import subprocess
+
+import pytest
+
+from dialux_uia import client
+
+
+class FakeCompleted:
+    def __init__(self, stdout="", stderr="", returncode=0):
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = returncode
+
+
+@pytest.fixture
+def fake_env(monkeypatch):
+    monkeypatch.setattr(client.sys, "platform", "win32")
+    monkeypatch.setattr(client.shutil, "which", lambda name: "pwsh.exe")
+    monkeypatch.setattr(client, "script_path", lambda: __import__("pathlib").Path("x.ps1"))
+    calls = {}
+
+    def fake_run(argv, **kwargs):
+        calls["argv"] = argv
+        calls["kwargs"] = kwargs
+        return FakeCompleted(stdout='{"ok": true, "action": "status"}')
+
+    monkeypatch.setattr(client.subprocess, "run", fake_run)
+    return calls
+
+
+def test_status_builds_fixed_argv(fake_env):
+    result = client.run_action("status")
+    assert result == {"ok": True, "action": "status"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "status"
+    assert argv[0] == "pwsh.exe"
+    assert not fake_env["kwargs"].get("shell", False)
+
+
+def test_unknown_action_rejected(fake_env):
+    with pytest.raises(client.UiaError):
+        client.run_action("run-arbitrary-code")
+
+
+def test_invalid_mode_rejected(fake_env):
+    with pytest.raises(client.UiaError):
+        client.run_action("select-mode", mode="DoEvil")
+
+
+def test_valid_mode_passes(fake_env):
+    client.select_mode("OutputMode")
+    assert "OutputMode" in fake_env["argv"]
+
+
+def test_live_project_refused(tmp_path, fake_env):
+    live = tmp_path / "DIALux" / "Projects" / "p.evo"
+    live.parent.mkdir(parents=True)
+    live.write_bytes(b"x")
+    with pytest.raises(client.UiaError):
+        client.open_copy(live)
+    result = client.open_copy(live, allow_original=True)
+    assert result["ok"] is True
+    assert "-AllowOriginal" in fake_env["argv"]
+
+
+def test_missing_file_rejected(tmp_path, fake_env):
+    with pytest.raises(client.UiaError):
+        client.open_copy(tmp_path / "nope.evo")
+
+
+def test_non_json_output_raises(fake_env, monkeypatch):
+    monkeypatch.setattr(
+        client.subprocess, "run", lambda argv, **kw: FakeCompleted(stdout="not json")
+    )
+    with pytest.raises(client.UiaError):
+        client.run_action("status")
+
+
+def test_empty_output_raises(fake_env, monkeypatch):
+    monkeypatch.setattr(client.subprocess, "run", lambda argv, **kw: FakeCompleted(stdout=""))
+    with pytest.raises(client.UiaError):
+        client.run_action("status")
+
+
+def test_timeout_raises(fake_env, monkeypatch):
+    def boom(argv, **kw):
+        raise subprocess.TimeoutExpired(cmd=argv, timeout=1)
+
+    monkeypatch.setattr(client.subprocess, "run", boom)
+    with pytest.raises(client.UiaError):
+        client.run_action("status", timeout_s=1)

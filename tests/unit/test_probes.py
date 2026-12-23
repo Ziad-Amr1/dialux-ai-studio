@@ -4,8 +4,8 @@ import json
 import zipfile
 
 import pytest
-from dialux_probe.process import parse_processes
 
+from dialux_probe.process import parse_processes
 from dialux_project.evo_archive import EvoArchiveError, inspect_evo
 
 ARCHIVE_INFO = b"""<?xml version="1.0" encoding="utf-8"?>

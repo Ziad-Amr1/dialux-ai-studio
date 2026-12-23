@@ -1,0 +1,143 @@
+"""Thin, allow-listed wrapper around ``scripts/dialux_ui.ps1``.
+
+This bridge talks to DIALux only through the product's normal UI Automation surface. It
+must execute inside the user's interactive desktop session; from an isolated agent
+desktop the DIALux window is invisible and every action reports ``NOT_RUNNING``/no window.
+
+All actions are allow-listed here and in the PowerShell driver. ``open_copy`` always
+copies first and refuses to launch a live project under ``DIALux\\Projects`` unless the
+caller explicitly overrides. No arbitrary PowerShell is ever constructed: arguments are
+passed as a fixed argument vector, never interpolated into a command string.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess  # noqa: S404 - fixed argv, no shell
+import sys
+from pathlib import Path
+
+ALLOWED_ACTIONS = frozenset({"status", "modes", "dump", "select-mode", "open-copy"})
+DIALUX_MODES = (
+    "ProjectInfoMode",
+    "BuildingConstructionMode",
+    "LightingDesignMode",
+    "ResultMode",
+    "ExportMode",
+    "OutputMode",
+)
+_LIVE_PROJECT_MARKERS = ("\\dialux\\projects\\", "/dialux/projects/")
+
+
+class UiaError(RuntimeError):
+    """The UI Automation bridge could not run or returned an unusable result."""
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
+def script_path() -> Path:
+    return _repo_root() / "scripts" / "dialux_ui.ps1"
+
+
+def _powershell_executable() -> str:
+    for candidate in ("pwsh", "powershell"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    raise UiaError("no PowerShell executable found (pwsh or powershell)")
+
+
+def _is_live_project(path: Path) -> bool:
+    return any(marker in path.as_posix().lower() for marker in _LIVE_PROJECT_MARKERS)
+
+
+def run_action(
+    action: str,
+    *,
+    mode: str | None = None,
+    evo: str | Path | None = None,
+    work_dir: str | Path | None = None,
+    allow_original: bool = False,
+    depth: int = 6,
+    max_nodes: int = 1500,
+    timeout_s: float = 120.0,
+) -> dict:
+    """Run one allow-listed action and return its JSON result (never raises on ok=false)."""
+    if sys.platform != "win32":
+        raise UiaError("UI Automation is only available on Windows")
+    if action not in ALLOWED_ACTIONS:
+        raise UiaError(f"action not allowed: {action}")
+    if action == "select-mode" and mode not in DIALUX_MODES:
+        raise UiaError(f"mode not allowed: {mode}")
+
+    argv = [
+        _powershell_executable(),
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        str(script_path()),
+        "-Action",
+        action,
+        "-MaxDepth",
+        str(depth),
+        "-MaxNodes",
+        str(max_nodes),
+    ]
+    if mode:
+        argv += ["-Mode", mode]
+    if evo is not None:
+        source = Path(evo).expanduser().resolve()
+        if not source.is_file():
+            raise UiaError(f"not a file: {source}")
+        if _is_live_project(source) and not allow_original:
+            raise UiaError(
+                "refusing a live project under DIALux\\Projects; use a working copy "
+                "or allow_original=True"
+            )
+        argv += ["-Evo", str(source)]
+    if work_dir is not None:
+        argv += ["-WorkDir", str(Path(work_dir).expanduser().resolve())]
+    if allow_original:
+        argv += ["-AllowOriginal"]
+
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed argv
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise UiaError(f"UI action timed out after {timeout_s}s: {action}") from exc
+
+    stdout = (completed.stdout or "").strip()
+    if not stdout:
+        raise UiaError(f"no output from UI action {action}: {completed.stderr or ''}".strip())
+    try:
+        return json.loads(stdout.splitlines()[-1])
+    except json.JSONDecodeError as exc:
+        raise UiaError(f"unreadable UI action result for {action}: {stdout[:200]}") from exc
+
+
+def status(**kwargs) -> dict:
+    return run_action("status", **kwargs)
+
+
+def list_modes(**kwargs) -> dict:
+    return run_action("modes", **kwargs)
+
+
+def select_mode(mode: str, **kwargs) -> dict:
+    return run_action("select-mode", mode=mode, **kwargs)
+
+
+def dump(**kwargs) -> dict:
+    return run_action("dump", **kwargs)
+
+
+def open_copy(evo: str | Path, **kwargs) -> dict:
+    return run_action("open-copy", evo=evo, **kwargs)

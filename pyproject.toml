@@ -9,14 +9,18 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "pytest>=8", "mypy>=1.10"]
+report = ["pypdf>=4", "jinja2>=3"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting"]
+src = ["src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting", "src/dialux-bridge"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -24,7 +28,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src/project-engine", "src/dialux-bridge"]
+pythonpath = ["src/project-engine", "src/dialux-bridge", "src/reporting"]
 markers = [
   "integration: needs a local DIALux installation",
   "compatibility: version-matrix checks",

@@ -20,7 +20,6 @@ sys.path.insert(0, str(ROOT / "src" / "project-engine"))
 sys.path.insert(0, str(ROOT / "src" / "dialux-bridge"))
 
 from dialux_probe.process import detect_dialux  # noqa: E402
-
 from dialux_project.evo_archive import inspect_evo  # noqa: E402
 
 
