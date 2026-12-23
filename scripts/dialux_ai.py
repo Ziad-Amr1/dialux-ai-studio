@@ -432,6 +432,23 @@ def cmd_tools(args) -> int:
     return 0
 
 
+def cmd_status(args) -> int:
+    from dialux_uia import UiaError, run_action
+
+    result: dict[str, object] = {"tool": TOOL, "tool_version": TOOL_VERSION}
+    try:
+        result["detection"] = _detect_snapshot()
+    except Exception as exc:  # pragma: no cover - defensive
+        result["detection_error"] = str(exc)
+    if args.ui:
+        try:
+            result["ui"] = run_action("status", timeout_s=args.timeout)
+        except UiaError as exc:
+            result["ui_error"] = str(exc)
+    _write_json(result, args.out)
+    return 0
+
+
 def cmd_doctor(args) -> int:
     checks: dict[str, object] = {
         "tool": TOOL,
@@ -518,6 +535,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("tools", help="list available CLI/MCP tool capabilities")
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_tools)
+
+    p = sub.add_parser("status", help="combined detection status (+ optional live UI status)")
+    p.add_argument("--ui", action="store_true", help="also query live DIALux UI status")
+    p.add_argument("--timeout", type=float, default=120.0)
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_status)
 
     return parser
 
