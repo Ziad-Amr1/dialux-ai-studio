@@ -1,18 +1,21 @@
-"""DIALux AI Studio CLI (MVP).
+"""DIALux AI Studio CLI.
 
 Subcommands
   inspect   read-only .evo container inventory (JSON)
   extract   copy readable parts of an .evo (XML/JSON/thumbnails) to a folder
   report    parse a DIALux-exported PDF report into structured JSON
+  summary   read .evo + PDF and print a concise human summary
   deck      render an HTML presentation from report JSON (+ images)
   capture   full pipeline: .evo + report PDF -> data.json + deck.html + manifest.json
+  detect    detect local DIALux installation/process (read-only)
   ui        run an allow-listed UI Automation action against a running DIALux
   doctor    report environment / dependency readiness
+  tools     list available CLI/MCP tool capabilities
 
 Examples
   python scripts/dialux_ai.py capture project.evo light.pdf -o artifacts/run1
-  python scripts/dialux_ai.py report light.pdf -o data.json
-  python scripts/dialux_ai.py deck data.json -o deck.html --images artifacts/run1/evo
+  python scripts/dialux_ai.py summary project.evo light.pdf
+  python scripts/dialux_ai.py detect
   python scripts/dialux_ai.py ui --action status
 """
 
@@ -214,8 +217,228 @@ def cmd_ui(args) -> int:
     return 0 if result.get("ok") else 1
 
 
+def _detect_snapshot() -> dict:
+    from dialux_probe.process import detect_dialux
+
+    processes = detect_dialux()
+    items = [p.to_dict() for p in processes]
+    return {"running": len(items) > 0, "process_count": len(items), "processes": items}
+
+
+def _tool_catalog() -> list[dict]:
+    return [
+        {
+            "name": "dialux_detect_installation",
+            "type": "read",
+            "status": "implemented",
+            "command": "detect",
+            "notes": "Local install/process probe via PowerShell + registry/filesystem",
+        },
+        {
+            "name": "dialux_get_status",
+            "type": "read",
+            "status": "implemented",
+            "command": "ui --action status",
+            "notes": "Live DIALux UI/process status (Windows interactive session required)",
+        },
+        {
+            "name": "dialux_list_capabilities",
+            "type": "read",
+            "status": "implemented",
+            "command": "tools",
+            "notes": "Truthful local capability listing",
+        },
+        {
+            "name": "dialux_inspect_project",
+            "type": "read",
+            "status": "implemented",
+            "command": "inspect|summary",
+            "notes": "Container-level EVO inspection + native PDF report parse",
+        },
+        {
+            "name": "dialux_get_audit_log",
+            "type": "read",
+            "status": "planned",
+            "command": None,
+            "notes": "No MCP audit log store yet",
+        },
+        {
+            "name": "dialux_open_project",
+            "type": "write-lite",
+            "status": "implemented",
+            "command": "ui --action open-copy --evo <file>",
+            "notes": "Opens a working copy only; refuses live DIALux\\Projects unless overridden",
+        },
+        {
+            "name": "dialux_backup_project",
+            "type": "write",
+            "status": "partial",
+            "command": "capture/extract/open-copy",
+            "notes": "Copy/manifest workflows exist; no formal backup/restore command yet",
+        },
+        {
+            "name": "dialux_restore_backup",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "Not implemented",
+        },
+        {
+            "name": "dialux_create_project",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_create_room",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_modify_room",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_place_luminaires",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_configure_luminaire",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_configure_calculation",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe write path",
+        },
+        {
+            "name": "dialux_run_calculation",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "No verified safe control path",
+        },
+        {
+            "name": "dialux_get_results",
+            "type": "read",
+            "status": "implemented",
+            "command": "report|capture",
+            "notes": "Reads native DIALux PDF report (provenance-tagged)",
+        },
+        {
+            "name": "design_parse_requirements",
+            "type": "read",
+            "status": "planned",
+            "command": None,
+            "notes": "Not implemented",
+        },
+        {
+            "name": "design_propose_layout",
+            "type": "read",
+            "status": "planned",
+            "command": None,
+            "notes": "Not implemented",
+        },
+        {
+            "name": "design_apply_proposal",
+            "type": "write",
+            "status": "planned",
+            "command": None,
+            "notes": "Not implemented",
+        },
+        {
+            "name": "qa_run_checks",
+            "type": "read",
+            "status": "planned",
+            "command": None,
+            "notes": "Report contains pass/fail checks; standalone QA tool not implemented",
+        },
+        {
+            "name": "report_export",
+            "type": "write-lite",
+            "status": "implemented",
+            "command": "deck|capture",
+            "notes": "Generates local HTML deck/manifest from parsed native report",
+        },
+        {
+            "name": "project_export",
+            "type": "write-lite",
+            "status": "partial",
+            "command": "extract|capture",
+            "notes": "Exports readable EVO artifacts/manifest; not a DIALux-native project export",
+        },
+    ]
+
+
+def cmd_detect(args) -> int:
+    try:
+        data = _detect_snapshot()
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    _write_json(data, args.out)
+    return 0
+
+
+def cmd_summary(args) -> int:
+    from dialux_project.evo_archive import EvoArchiveError, inspect_evo
+    from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
+
+    try:
+        inventory = inspect_evo(args.evo)
+        report = parse_report_pdf(args.pdf)
+    except (EvoArchiveError, DialuxReportError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    summary = {
+        "evo": {
+            "path": str(Path(args.evo).resolve()),
+            "sha256": inventory.file.sha256,
+            "archive_version": inventory.info.version if inventory.info else None,
+            "title": inventory.info.title if inventory.info else None,
+            "result_groups": inventory.result_groups,
+            "entry_count": inventory.entry_count,
+        },
+        "report": _report_summary(report.to_dict()),
+        "rooms": [room.__dict__ for room in report.rooms],
+        "luminaires": [lum.__dict__ for lum in report.luminaires],
+    }
+    _write_json(summary, args.out)
+    return 0
+
+
+def cmd_tools(args) -> int:
+    data = {
+        "tool": TOOL,
+        "tool_version": TOOL_VERSION,
+        "capabilities": _tool_catalog(),
+    }
+    _write_json(data, args.out)
+    return 0
+
+
 def cmd_doctor(args) -> int:
-    checks: dict[str, object] = {"tool": TOOL, "tool_version": TOOL_VERSION, "python": sys.version}
+    checks: dict[str, object] = {
+        "tool": TOOL,
+        "tool_version": TOOL_VERSION,
+        "python": sys.version,
+        "platform": sys.platform,
+    }
     for module in ("pypdf", "jinja2"):
         try:
             __import__(module)
@@ -224,12 +447,17 @@ def cmd_doctor(args) -> int:
             checks[module] = False
     checks["ui_script"] = (ROOT / "scripts" / "dialux_ui.ps1").is_file()
     checks["windows"] = sys.platform == "win32"
+    try:
+        checks["dialux_detection"] = _detect_snapshot()
+    except Exception as exc:  # pragma: no cover - defensive
+        checks["dialux_detection_error"] = str(exc)
+    checks["capabilities"] = _tool_catalog()
     _write_json(checks, args.out)
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog=TOOL, description="DIALux AI Studio CLI (MVP)")
+    parser = argparse.ArgumentParser(prog=TOOL, description="DIALux AI Studio CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("inspect", help="inventory an .evo container")
@@ -247,6 +475,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_report)
 
+    p = sub.add_parser("summary", help="summarize .evo + native DIALux PDF report")
+    p.add_argument("evo")
+    p.add_argument("pdf")
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_summary)
+
     p = sub.add_parser("deck", help="build an HTML deck from report JSON")
     p.add_argument("data")
     p.add_argument("-o", "--out", required=True)
@@ -258,6 +492,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pdf")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_capture)
+
+    p = sub.add_parser("detect", help="detect local DIALux installation/process")
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_detect)
 
     p = sub.add_parser("ui", help="allow-listed UI Automation action")
     p.add_argument(
@@ -276,6 +514,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("doctor", help="environment readiness")
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("tools", help="list available CLI/MCP tool capabilities")
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_tools)
 
     return parser
 
