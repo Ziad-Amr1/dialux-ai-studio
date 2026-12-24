@@ -132,6 +132,7 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
                     aim_x_m=float(item["aim_x_m"]),
                     aim_y_m=float(item["aim_y_m"]),
                     aim_z_m=float(item["aim_z_m"]),
+                    roll_deg=float(item.get("roll_deg", 0.0)),
                     dimming=float(item.get("dimming", 1.0)),
                     quantity=int(item.get("quantity", 1)),
                     cct_k=int(item["cct_k"]) if item.get("cct_k") is not None else None,
