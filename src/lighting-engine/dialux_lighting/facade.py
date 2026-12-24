@@ -81,6 +81,8 @@ class FacadeLightingResult:
     uniformity_u0: float
     point_count: int
     grid_spacing_m: float
+    hotspot_threshold_ratio: float
+    hotspot_count: int
     grid: tuple[dict[str, float], ...]
     luminaire_summary: tuple[dict, ...]
     warnings: tuple[str, ...]
@@ -197,6 +199,7 @@ def calculate_facade_grid(
     luminaires: Iterable[FacadeLuminaire],
     *,
     maintenance_factor: float = 1.0,
+    hotspot_threshold_ratio: float = 1.5,
 ) -> FacadeLightingResult:
     """Calculate direct vertical illuminance on a vertical facade grid.
 
@@ -210,6 +213,8 @@ def calculate_facade_grid(
         raise FacadeLightingError("at least one luminaire is required")
     if not 0 < maintenance_factor <= 1:
         raise FacadeLightingError("maintenance_factor must be in (0, 1]")
+    if not math.isfinite(hotspot_threshold_ratio) or hotspot_threshold_ratio < 1.0:
+        raise FacadeLightingError("hotspot_threshold_ratio must be finite and >= 1.0")
     if any(light.photometry.photometric_type != 1 for light in lights):
         raise FacadeLightingError("only Type-C IES photometry is supported")
 
@@ -232,6 +237,13 @@ def calculate_facade_grid(
 
     average = sum(values) / len(values)
     minimum, maximum = min(values), max(values)
+    threshold = average * hotspot_threshold_ratio
+    hotspot_count = 0
+    flagged_samples: list[dict[str, float | bool]] = []
+    for sample in samples:
+        hotspot = sample["vertical_lux"] >= threshold and threshold > 0
+        hotspot_count += int(hotspot)
+        flagged_samples.append({**sample, "hotspot": hotspot})
     return FacadeLightingResult(
         engine="external-facade-vertical-v1",
         provenance="external-photometric-calculation",
@@ -242,7 +254,9 @@ def calculate_facade_grid(
         uniformity_u0=minimum / average if average > 0 else 0.0,
         point_count=len(values),
         grid_spacing_m=facade.grid_spacing_m,
-        grid=tuple(samples),
+        hotspot_threshold_ratio=hotspot_threshold_ratio,
+        hotspot_count=hotspot_count,
+        grid=tuple(flagged_samples),
         luminaire_summary=tuple(
             {
                 "type": light.luminaire_type,

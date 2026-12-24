@@ -60,10 +60,12 @@ def test_native_calculation_stays_gated():
 IES_FACADE = """IESNA:LM-63-2002
 [MANUFAC] Synthetic Wall Washer
 TILT=NONE
-1 1000 1 3 1 1 2 0.1 0.2 0.1 1 0 10
+1 1000 1 3 4 1 2 0.1 0.2 0.1 1 0 10
 0 90 180
-0
-100 50 0
+0 90 180 270
+100 100 100 100
+50 50 50 50
+0 0 0 0
 """
 
 
