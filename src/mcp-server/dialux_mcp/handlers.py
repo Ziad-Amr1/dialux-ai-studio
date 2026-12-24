@@ -9,8 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
-
 from dialux_lighting import (
     Area,
     CalculationError,
@@ -41,6 +39,8 @@ from dialux_lighting import (
     select_dialux_mode,
     validate_gldf_package,
 )
+
+from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
 WRITE_TOOLS = frozenset(
