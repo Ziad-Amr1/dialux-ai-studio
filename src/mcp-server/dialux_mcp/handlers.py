@@ -17,12 +17,18 @@ from dialux_lighting import (
     FacadeGeometry,
     FacadeLightingError,
     FacadeLuminaire,
+    DialuxBridgeError,
+    GldfError,
+    RgbChannel,
     LayoutError,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
     calculate_facade_grid,
     calculate_horizontal_grid,
+    build_rgb_gldf,
+    launch_dialux,
+    prepare_dialux_import_handoff,
     load_catalog,
     load_ies_photometry,
     parse_requirements,
@@ -144,11 +150,72 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
             facade,
             fixtures,
             maintenance_factor=float(args.get("maintenance_factor", 1.0)),
-            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.5)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.8)),
+            hotspot_local_prominence_ratio=float(
+                args.get("hotspot_local_prominence_ratio", 1.25)
+            ),
         )
     except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("FACADE_CALCULATION_ERROR", str(exc))
     return _ok(result.to_dict(), "external-photometric-calculation")
+
+
+
+def _handle_build_rgb_gldf(args: dict[str, Any]) -> dict[str, Any]:
+    items = args.get("channels")
+    if not isinstance(items, list):
+        return _err("INVALID_ARGUMENTS", "channels list with Red, Green and Blue is required")
+    try:
+        channels = tuple(
+            RgbChannel(
+                name=str(item["name"]),
+                photometry_path=str(item["photometry_path"]),
+                spectrum_path=str(item["spectrum_path"]),
+                rated_luminous_flux_lm=float(item["rated_luminous_flux_lm"]),
+            )
+            for item in items
+        )
+        output = build_rgb_gldf(
+            str(args["output_path"]),
+            manufacturer=str(args["manufacturer"]),
+            product_number=str(args["product_number"]),
+            product_name=str(args["product_name"]),
+            channels=channels,
+            rated_input_power_w=float(args["rated_input_power_w"]),
+            description=str(args.get("description", "")),
+        )
+    except (GldfError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("GLDF_BUILD_ERROR", str(exc))
+    return _ok(
+        {"path": str(output), "validation": validate_gldf_package(output)},
+        "user-supplied-photometry-and-spectra",
+    )
+
+
+def _handle_prepare_dialux_handoff(args: dict[str, Any]) -> dict[str, Any]:
+    paths = args.get("gldf_paths", [])
+    if not isinstance(paths, list):
+        return _err("INVALID_ARGUMENTS", "gldf_paths must be a list")
+    try:
+        manifest = prepare_dialux_import_handoff(
+            ifc_path=str(args["ifc_path"]),
+            gldf_paths=tuple(str(path) for path in paths),
+            output_manifest_path=str(args["output_manifest_path"]),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_HANDOFF_ERROR", str(exc))
+    return _ok(manifest, "supported-ifc-gldf-file-exchange")
+
+
+def _handle_launch_dialux(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = launch_dialux(
+            executable_path=str(args["executable_path"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_LAUNCH_ERROR", str(exc))
+    return _ok(result, "local-windows-process-launch")
 
 
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
