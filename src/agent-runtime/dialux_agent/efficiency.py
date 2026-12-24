@@ -66,10 +66,13 @@ def compact_context(
                 "next_action", "user_action_required",
             ],
             "discard": [
-                "repeated tool output",\n                "verbose logs",\n                "superseded intermediate reasoning",
+                "repeated tool output",
+                "verbose logs",
+                "superseded intermediate reasoning",
                 "duplicate file contents",
             ],
-            "warning": (\n                    "Do not remove safety rules, approval requirements, provenance "
+            "warning": (
+                    "Do not remove safety rules, approval requirements, provenance "
                     "or unresolved blockers."
                 ),
         },
