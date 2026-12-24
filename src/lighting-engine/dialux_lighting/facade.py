@@ -47,6 +47,7 @@ class FacadeLuminaire:
     aim_x_m: float
     aim_y_m: float
     aim_z_m: float
+    roll_deg: float = 0.0
     dimming: float = 1.0
     quantity: int = 1
     cct_k: int | None = None
