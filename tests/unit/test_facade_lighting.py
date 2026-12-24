@@ -181,3 +181,14 @@ def test_facade_reports_measured_photometry_distribution_summary() -> None:
     assert summary["peak_mean_candela"] == pytest.approx(100.0)
     assert summary["vertical_half_peak_span_deg"] == pytest.approx(180.0)
     assert summary["c0_to_c180_asymmetry_ratio"] == pytest.approx(1.0)
+
+
+def test_fixture_type_reports_mounting_setback_and_aiming() -> None:
+    result = calculate_facade_grid(
+        FacadeGeometry(width_m=1, height_m=1, grid_spacing_m=1),
+        [fixture(luminaire_type="grazing")],
+    )
+    mounting = result.luminaire_summary[0]["mounting_summary"]
+    assert mounting["setback_from_facade_m"] == pytest.approx(2.0)
+    assert mounting["mounting_height_above_facade_base_m"] == pytest.approx(0.5)
+    assert "surface texture" in mounting["type_specific_review"]
