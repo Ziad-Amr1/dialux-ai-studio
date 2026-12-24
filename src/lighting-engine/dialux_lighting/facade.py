@@ -267,3 +267,4 @@ def calculate_facade_grid(
             "code-compliance assessment.",
             "External result only; not a native DIALux calculation.",
         )
+    )
