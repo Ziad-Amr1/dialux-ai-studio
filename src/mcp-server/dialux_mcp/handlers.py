@@ -14,27 +14,30 @@ from dialux_lighting import (
     CalculationError,
     CatalogError,
     ConfigurationError,
+    DialuxBridgeError,
     FacadeGeometry,
     FacadeLightingError,
     FacadeLuminaire,
     GldfError,
-    DialuxBridgeError,
     LayoutError,
-    RgbChannel,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
-    calculate_facade_grid,
+    RgbChannel,
     build_rgb_gldf,
+    calculate_facade_grid,
     calculate_horizontal_grid,
+    inspect_dialux_ui,
     launch_dialux,
-    prepare_dialux_import_handoff,
-    validate_gldf_package,
     load_catalog,
     load_ies_photometry,
+    open_dialux_working_copy,
     parse_requirements,
+    prepare_dialux_import_handoff,
     propose_layout,
     search_local_catalog,
+    select_dialux_mode,
+    validate_gldf_package,
 )
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
@@ -218,6 +221,37 @@ def _handle_launch_dialux(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "local-windows-process-launch")
 
 
+def _handle_open_dialux_copy(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = open_dialux_working_copy(
+            project_path=str(args["project_path"]),
+            work_dir=str(args["work_dir"]) if args.get("work_dir") else None,
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_OPEN_COPY_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_select_dialux_mode(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = select_dialux_mode(
+            mode=str(args["mode"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_dialux_ui_status(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_ui()
+    except (DialuxBridgeError, OSError) as exc:
+        return _err("DIALUX_UI_STATUS_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
     area_spec = args.get("area")
     if not isinstance(area_spec, dict):
@@ -355,6 +389,27 @@ def build_registry() -> dict[str, ToolDefinition]:
                 "Calculate direct vertical illuminance on a facade grid from Type-C "
                 "IES photometry; external result only"
             ),
+        ),
+        ToolDefinition(
+            "dialux_open_working_copy",
+            "action",
+            "partial",
+            _handle_open_dialux_copy,
+            "Open a hash-verified working copy through the allow-listed local Windows UI bridge",
+        ),
+        ToolDefinition(
+            "dialux_select_mode",
+            "action",
+            "partial",
+            _handle_select_dialux_mode,
+            "Select an allow-listed DIALux UI mode; does not run or save calculations",
+        ),
+        ToolDefinition(
+            "dialux_ui_status",
+            "read",
+            "partial",
+            _handle_dialux_ui_status,
+            "Read DIALux process and UI status from the current interactive Windows session",
         ),
         ToolDefinition(
             "design_propose_layout",
