@@ -132,7 +132,10 @@ def parse_ies_photometry(text: str, source_file: str = "") -> IesPhotometry:
     cursor += n_horizontal
     raw = values[cursor : cursor + n_vertical * n_horizontal]
     rows = tuple(
-        tuple(\n            raw[row * n_vertical + col] * multiplier * ballast_factor\n            for col in range(n_vertical)\n        )
+        tuple(
+            raw[row * n_vertical + col] * multiplier * ballast_factor
+            for col in range(n_vertical)
+        )
         for row in range(n_horizontal)
     )
     if any(b <= a for a, b in zip(vertical, vertical[1:], strict=False)):
@@ -245,14 +248,20 @@ def calculate_horizontal_grid(
     maximum = max(values)
     area = width_m * length_m
     load = sum(
-        (\n            light.power_override_w\n            if light.power_override_w is not None\n            else light.photometry.input_watts\n        )
+        (
+            light.power_override_w
+            if light.power_override_w is not None
+            else light.photometry.input_watts
+        )
         * light.quantity
         * light.dimming
         for light in lights
     )
     warnings = [
-        (\n            "External direct-light calculation only; interreflection, obstructions "
-            "and daylight are omitted."\n        ),
+        (
+            "External direct-light calculation only; interreflection, obstructions "
+            "and daylight are omitted."
+        ),
         "Not a native DIALux calculation and not a standards-compliance certificate.",
         "IES horizontal symmetry expansion is not inferred; supplied C-angle domain is clamped.",
     ]
