@@ -72,7 +72,9 @@ Run these commands in an interactive PowerShell session on the Windows machine w
 3. Capture a bounded, read-only UI tree:
 
    \`\`\`powershell
-   powershell -NoProfile -File scripts\\dialux_ui.ps1 -Action dump -MaxDepth 8 -MaxNodes 3000 -OutFile artifacts\\uia-evo-14.1.2.txt
+   New-Item -ItemType Directory -Force artifacts | Out-Null
+   powershell -NoProfile -File scripts\\dialux_ui.ps1 -Action dump -MaxDepth 8 -MaxNodes 3000 |
+       Out-File -Encoding utf8 artifacts\\uia-evo-14.1.2.json
    \`\`\`
 
 4. Review the output for private project titles, paths, usernames or other sensitive information before sharing it.
