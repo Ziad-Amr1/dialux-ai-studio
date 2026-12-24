@@ -242,13 +242,17 @@ def test_step_comments_and_quoted_entity_markers_are_not_parsed_as_entities(
 
 def test_iso_8859_1_ifc_material_names_are_read(tmp_path: Path) -> None:
     path = tmp_path / "latin1.ifc"
-    source = (
-        "ISO-10303-21;\\nHEADER;\\nFILE_SCHEMA(('IFC4'));\\nENDSEC;\\nDATA;\\n"
-        "#1=IFCWALL('wall-guid',$,'Cafe wall',$,$,$,$,$,.NOTDEFINED.);\\n"
-        "#2=IFCMATERIAL('Wood Café',$,$);\\n"
-        "#3=IFCRELASSOCIATESMATERIAL('rel',$,'',( #1 ),#2);\\n"
-        "ENDSEC;\\nEND-ISO-10303-21;\\n"
-    )
+    source = """ISO-10303-21;
+HEADER;
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCWALL('wall-guid',$,'Cafe wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Wood Café',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel',$,'','',( #1 ),#2);
+ENDSEC;
+END-ISO-10303-21;
+"""
     path.write_bytes(source.encode("latin-1"))
 
     report = inspect_ifc_materials(path)
