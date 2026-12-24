@@ -284,7 +284,8 @@ def build_registry() -> dict[str, ToolDefinition]:
             "read",
             "partial",
             _handle_facade_calculation,
-            (\n                "Calculate direct vertical illuminance on a facade grid from Type-C "
+            (
+                "Calculate direct vertical illuminance on a facade grid from Type-C "
                 "IES photometry; external result only"
             ),
         ),
