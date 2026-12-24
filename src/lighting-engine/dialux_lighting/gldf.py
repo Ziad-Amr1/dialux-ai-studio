@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from .catalog import CatalogError, parse_photometry
+
 
 GLDF_SCHEMA = "https://gldf.io/xsd/gldf/1.0.0-rc.3/gldf.xsd"
 CHANNELS = ("Red", "Green", "Blue")
@@ -94,6 +96,8 @@ def build_rgb_gldf(
     if set(by_name) != set(CHANNELS) or len(channels) != 3:
         raise GldfError("exactly one Red, Green and Blue channel is required")
 
+    if output.exists():
+        raise GldfError(f"refusing to overwrite an existing GLDF package: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     root = ET.Element(
         "Root",
@@ -134,6 +138,10 @@ def build_rgb_gldf(
             raise GldfError(
                 f"{channel_name}: photometry must be an existing .ies or .ldt file"
             )
+        try:
+            parse_photometry(photometry_path)
+        except (CatalogError, OSError, UnicodeError) as exc:
+            raise GldfError(f"{channel_name}: invalid photometry file: {exc}") from exc
         if (
             not math.isfinite(channel.rated_luminous_flux_lm)
             or channel.rated_luminous_flux_lm <= 0
@@ -275,12 +283,39 @@ def validate_gldf_package(path: str | Path) -> dict[str, object]:
                 "./GeneralDefinitions/LightSources/MultiChannelLightSource/Channels/Channel"
             )
             channel_types = {node.attrib.get("type") for node in channel_nodes}
+            file_ids = {node.attrib.get("id") for node in file_nodes}
+            photometry_ids = {
+                node.attrib.get("id")
+                for node in root.findall("./GeneralDefinitions/Photometries/Photometry")
+            }
+            spectrum_ids = {
+                node.attrib.get("id")
+                for node in root.findall("./GeneralDefinitions/Spectrums/Spectrum")
+            }
+            for node in channel_nodes:
+                photometry_ref = node.find("PhotometryReference")
+                spectrum_ref = node.find("SpectrumReference")
+                if (
+                    photometry_ref is None
+                    or photometry_ref.attrib.get("photometryId") not in photometry_ids
+                    or spectrum_ref is None
+                    or spectrum_ref.attrib.get("spectrumId") not in spectrum_ids
+                ):
+                    raise GldfError("RGB channel contains an unresolved photometry or spectrum reference")
+            for node in root.findall("./GeneralDefinitions/Photometries/Photometry/PhotometryFileReference"):
+                if node.attrib.get("fileId") not in file_ids:
+                    raise GldfError("photometry references a missing GLDF File id")
+            for node in root.findall("./GeneralDefinitions/Spectrums/Spectrum/SpectrumFileReference"):
+                if node.attrib.get("fileId") not in file_ids:
+                    raise GldfError("spectrum references a missing GLDF File id")
             if channel_types != set(CHANNELS):
                 raise GldfError("GLDF must contain exactly Red, Green and Blue channels")
             if len(channel_nodes) != 3:
                 raise GldfError("GLDF contains duplicate or missing RGB channels")
     except zipfile.BadZipFile as exc:
         raise GldfError("invalid GLDF ZIP container") from exc
+    except ET.ParseError as exc:
+        raise GldfError("GLDF product.xml is not well-formed XML") from exc
     return {
         "valid_container": True,
         "xml_well_formed": True,
