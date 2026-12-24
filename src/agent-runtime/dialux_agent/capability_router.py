@@ -5,12 +5,13 @@ a task that the user can complete faster. It never executes privileged installs 
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from enum import Enum
-from typing import Any, Iterable
+from enum import StrEnum
+from typing import Any
 
 
-class Route(str, Enum):
+class Route(StrEnum):
     EXECUTE = "execute"
     ASK_USER = "ask_user"
     CONFIGURE = "configure"
@@ -78,7 +79,8 @@ def assess_capability(
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason="The user can supply the missing input or perform the local UI step faster than repeated retries.",
+            reason=(\n                "The user can supply the missing input or perform the local UI step "
+                "faster than repeated retries."\n            ),
             human_action=human_action,
         )
 
@@ -88,20 +90,21 @@ def assess_capability(
                 route=Route.CONFIGURE,
                 capability=capability.name,
                 reason="Safe, local, non-privileged setup can be configured automatically.",
-                setup_steps=(capability.setup_hint or "Inspect the local setup instructions and configure the missing setting.",),
+                setup_steps=(\n                    capability.setup_hint\n                    or "Inspect the local setup instructions and configure the missing setting."\n                ),
             )
         if user_has_approved_setup:
             return RouteDecision(
                 route=Route.CONFIGURE,
                 capability=capability.name,
                 reason="User approved setup; perform only the declared setup steps.",
-                setup_steps=(capability.setup_hint or "Configure the explicitly approved capability.",),
+                setup_steps=(\n                    capability.setup_hint or "Configure the explicitly approved capability."\n                ),
                 approval_required=capability.requires_privilege,
             )
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason="Setup is missing. Ask for approval before installing software, changing permissions, or accessing privileged locations.",
+            reason=(\n                "Setup is missing. Ask for approval before installing software, changing "
+                "permissions, or accessing privileged locations."\n            ),
             setup_steps=(capability.setup_hint,) if capability.setup_hint else (),
             approval_required=True,
         )
@@ -110,7 +113,8 @@ def assess_capability(
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason="Capability is unavailable; provide a concise handoff instead of retrying or generating speculative workarounds.",
+            reason=(\n                "Capability is unavailable; provide a concise handoff instead of retrying "
+                "or generating speculative workarounds."\n            ),
             human_action=human_action,
         )
 
