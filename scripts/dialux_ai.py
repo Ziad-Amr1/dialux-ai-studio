@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src" / "project-engine"))
 sys.path.insert(0, str(ROOT / "src" / "reporting"))
 sys.path.insert(0, str(ROOT / "src" / "dialux-bridge"))
+sys.path.insert(0, str(ROOT / "src" / "geometry-engine"))
 sys.path.insert(0, str(ROOT / "src" / "lighting-engine"))
 sys.path.insert(0, str(ROOT / "src" / "mcp-server"))
 
@@ -259,6 +260,27 @@ def _tool_catalog() -> list[dict]:
             "status": "implemented",
             "command": "inspect|summary",
             "notes": "Container-level EVO inspection + native PDF report parse",
+        },
+        {
+            "name": "dialux_evo_version",
+            "type": "read",
+            "status": "partial",
+            "command": "ui --action version",
+            "notes": "Running executable version; a match does not enable native writes",
+        },
+        {
+            "name": "bim_inspect_ifc_materials",
+            "type": "read",
+            "status": "implemented",
+            "command": "call bim_inspect_ifc_materials",
+            "notes": "Read-only IFC material associations and reflectance property inspection",
+        },
+        {
+            "name": "bim_propose_material_plan",
+            "type": "read",
+            "status": "implemented",
+            "command": "call bim_propose_material_plan",
+            "notes": "Approval-only reflectance plan; no IFC or DIALux changes",
         },
         {
             "name": "catalog_load_local",
@@ -596,7 +618,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--action",
         required=True,
-        choices=["status", "modes", "dump", "select-mode", "open-copy"],
+        choices=["status", "version", "modes", "dump", "select-mode", "open-copy"],
     )
     p.add_argument("--mode")
     p.add_argument("--evo")
