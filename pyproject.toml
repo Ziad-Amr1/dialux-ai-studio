@@ -4,7 +4,7 @@ name = "dialux-ai-studio"
 version = "0.0.0"
 description = "AI automation and MCP integration layer for DIALux evo (pre-alpha)"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["defusedxml>=0.7.1"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "pytest>=8", "mypy>=1.10"]
