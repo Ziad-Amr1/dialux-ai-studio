@@ -102,7 +102,7 @@ def launch_dialux(
     executable = Path(executable_path).expanduser().resolve()
     if not executable.is_file() or executable.suffix.lower() != ".exe":
         raise DialuxBridgeError(f"executable_path must be an existing Windows .exe: {executable}")
-    process = subprocess.Popen([str(executable)], close_fds=True)
+    process = subprocess.Popen([str(executable)], close_fds=True)  # noqa: S603 - explicit .exe path, no shell
     return {
         "status": "launched",
         "pid": process.pid,
