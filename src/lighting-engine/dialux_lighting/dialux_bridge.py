@@ -51,9 +51,18 @@ def prepare_dialux_import_handoff(
         "steps": [
             "Open DIALux evo 14 or later.",
             "Import the IFC model using the supported IFC import workflow (DIALux Pro required).",
-            "Import the supplied GLDF luminaire packages into the luminaire workflow (GLDF requires DIALux evo 12 or later).",
-            "Place the luminaires in the model and assign the intended variants and mounting positions.",
-            "Set aiming, light scenes, calculation objects and project-specific calculation settings.",
+            (
+                "Import the supplied GLDF luminaire packages into the luminaire workflow "
+                "(GLDF requires DIALux evo 12 or later)."
+            ),
+            (
+                "Place the luminaires in the model and assign the intended variants "
+                "and mounting positions."
+            ),
+            (
+                "Set aiming, light scenes, calculation objects and project-specific "
+                "calculation settings."
+            ),
             "Run the calculation inside DIALux evo and inspect the native result visualisations.",
             "Export the DIALux report and the lighting model as IFC for independent read-back.",
             "Return the exported report and IFC to the agent for verification.",
@@ -99,7 +108,9 @@ def launch_dialux(
         "pid": process.pid,
         "executable": str(executable),
         "native_calculation_started": False,
-        "next_step": "Complete the documented IFC/GLDF import and run the calculation in DIALux evo.",
+        "next_step": (
+            "Complete the documented IFC/GLDF import and run the calculation in DIALux evo."
+        ),
     }
 
 
@@ -121,7 +132,9 @@ def open_dialux_working_copy(
     except UiaError as exc:
         raise DialuxBridgeError(str(exc)) from exc
     if not result.get("ok"):
-        raise DialuxBridgeError(str(result.get("error", "DIALux UIA could not open the working copy")))
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not open the working copy"))
+        )
     return {
         "status": "working_copy_opened",
         "copy": result.get("copy"),
@@ -148,7 +161,9 @@ def select_dialux_mode(*, mode: str, user_confirmed: bool) -> dict[str, Any]:
     except UiaError as exc:
         raise DialuxBridgeError(str(exc)) from exc
     if not result.get("ok"):
-        raise DialuxBridgeError(str(result.get("error", "DIALux UIA could not select the requested mode")))
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not select the requested mode"))
+        )
     return {"status": "mode_selected", "mode": mode, "calculation_started": False}
 
 
