@@ -22,7 +22,7 @@ from .catalog import (
 )
 from .catalog_intelligence import search_local_catalog
 from .configuration import ConfigurationError, LuminaireConfiguration
-from .dialux_bridge import DialuxBridgeError, launch_dialux, prepare_dialux_import_handoff
+from .dialux_bridge import (\n    DialuxBridgeError,\n    inspect_dialux_ui,\n    launch_dialux,\n    open_dialux_working_copy,\n    prepare_dialux_import_handoff,\n    select_dialux_mode,\n)
 from .facade import (
     FacadeGeometry,
     FacadeLightingError,
@@ -65,7 +65,7 @@ __all__ = [
     "build_rgb_gldf",
     "validate_gldf_package",
     "prepare_dialux_import_handoff",
-    "launch_dialux",
+    "launch_dialux",\n    "open_dialux_working_copy",\n    "select_dialux_mode",\n    "inspect_dialux_ui",
     "search_local_catalog",
     "candela_at",
     "load_catalog",
