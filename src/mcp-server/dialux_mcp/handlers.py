@@ -17,18 +17,19 @@ from dialux_lighting import (
     FacadeGeometry,
     FacadeLightingError,
     FacadeLuminaire,
-    DialuxBridgeError,
     GldfError,
-    RgbChannel,
+    DialuxBridgeError,
     LayoutError,
+    RgbChannel,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
     calculate_facade_grid,
-    calculate_horizontal_grid,
     build_rgb_gldf,
+    calculate_horizontal_grid,
     launch_dialux,
     prepare_dialux_import_handoff,
+    validate_gldf_package,
     load_catalog,
     load_ies_photometry,
     parse_requirements,
@@ -158,7 +159,6 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
     except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("FACADE_CALCULATION_ERROR", str(exc))
     return _ok(result.to_dict(), "external-photometric-calculation")
-
 
 
 def _handle_build_rgb_gldf(args: dict[str, Any]) -> dict[str, Any]:
