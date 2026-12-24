@@ -27,6 +27,7 @@ from dialux_lighting import (
     build_rgb_gldf,
     calculate_facade_grid,
     calculate_horizontal_grid,
+    dump_dialux_ui,
     inspect_dialux_ui,
     launch_dialux,
     load_catalog,
@@ -264,6 +265,18 @@ def _handle_read_native_report(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(report.to_dict(), "native-dialux-report")
 
 
+
+def _handle_dialux_ui_dump(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = dump_dialux_ui(
+            depth=int(args.get("depth", 5)),
+            max_nodes=int(args.get("max_nodes", 1000)),
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_DUMP_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
     area_spec = args.get("area")
     if not isinstance(area_spec, dict):
@@ -432,7 +445,7 @@ def build_registry() -> dict[str, ToolDefinition]:
         ),
         ToolDefinition(
             "dialux_prepare_import_handoff",
-            "read",
+            "write",
             "implemented",
             _handle_prepare_dialux_handoff,
             "Validate IFC/GLDF inputs and prepare a manual DIALux evo import handoff",
