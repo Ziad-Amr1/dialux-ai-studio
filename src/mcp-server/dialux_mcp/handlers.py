@@ -37,6 +37,7 @@ WRITE_TOOLS = frozenset(
         "dialux_create_room",
         "dialux_modify_room",
         "dialux_place_luminaires",
+        "dialux_apply_facade_design",
         "dialux_configure_luminaire",
         "dialux_configure_calculation",
         "dialux_run_calculation",
