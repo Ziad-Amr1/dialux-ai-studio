@@ -6,8 +6,8 @@ surface reflectance, obstructions, spectral colour mixing, or native DIALux resu
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
-from typing import Iterable
 
 from .calculation import IesPhotometry, candela_at
 
@@ -97,7 +97,7 @@ def _unit(vector: tuple[float, float, float]) -> tuple[float, float, float]:
 
 
 def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
-    return sum(x * y for x, y in zip(a, b))
+    return sum(x * y for x, y in zip(a, b, strict=True))
 
 
 def _cross(
@@ -255,11 +255,21 @@ def calculate_facade_grid(
             for light in lights
         ),
         warnings=(
-            "Direct light only: interreflection, facade reflectance, glazing, obstructions and spill are omitted.",
-            "Type-C IES only; LDT ingestion is not yet connected to this calculator.",
-            "C-plane orientation is derived from the aim vector; confirm vendor C0 orientation before design sign-off.",
-            "CCT/RGB are metadata only; no spectral, colour-mixing or rendered RGB simulation is performed.",
-            "Uniformity is min/average for the sampled grid; hotspot flags are a configurable peak-to-average heuristic, not a glare, scalloping or code-compliance assessment.",
+            (\n            "Direct light only: interreflection, facade reflectance, glazing, "
+            "obstructions and spill are omitted."
+        ),
+            (\n            "Type-C IES only; LDT ingestion is not yet connected to this calculator."
+        ),
+            (\n            "C-plane orientation is derived from the aim vector; confirm vendor C0 "
+            "orientation before design sign-off."
+        ),
+            (\n            "CCT/RGB are metadata only; no spectral, colour-mixing or rendered "
+            "RGB simulation is performed."
+        ),
+            (\n            "Uniformity is min/average for the sampled grid; hotspot flags are a "
+            "configurable peak-to-average heuristic, not a glare, scalloping or "
+            "code-compliance assessment."
+        ),
             "External result only; not a native DIALux calculation.",
         ),
     )
