@@ -169,3 +169,15 @@ def test_luminaire_type_analysis_uses_real_fixture_positions() -> None:
     assert analysis["distribution_source"] == "each_fixture_vendor_ies_photometry"
     assert analysis["mounting_positions_along_facade_m"] == [0.0, 0.5]
     assert analysis["mean_spacing_m"] == pytest.approx(0.5)
+
+
+def test_facade_reports_measured_photometry_distribution_summary() -> None:
+    result = calculate_facade_grid(
+        FacadeGeometry(width_m=1, height_m=1, grid_spacing_m=1),
+        [fixture(luminaire_type="floodlight")],
+    )
+    summary = result.luminaire_summary[0]["photometry_summary"]
+    assert summary["photometric_type"] == 1
+    assert summary["peak_mean_candela"] == pytest.approx(100.0)
+    assert summary["vertical_half_peak_span_deg"] == pytest.approx(180.0)
+    assert summary["c0_to_c180_asymmetry_ratio"] == pytest.approx(1.0)
