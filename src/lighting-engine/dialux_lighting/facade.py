@@ -231,7 +231,7 @@ def calculate_facade_grid(
             "Type-C IES only; LDT ingestion is not yet connected to this calculator.",
             "C-plane orientation is derived from the aim vector; confirm vendor C0 orientation before design sign-off.",
             "CCT/RGB are metadata only; no spectral, colour-mixing or rendered RGB simulation is performed.",
-            "Uniformity is min/average for the sampled grid; this is not a glare, scalloping or code-compliance assessment.",
+            "Uniformity is min/average for the sampled grid; hotspot flags are a configurable peak-to-average heuristic, not a glare, scalloping or code-compliance assessment.",
             "External result only; not a native DIALux calculation.",
         ),
     )
