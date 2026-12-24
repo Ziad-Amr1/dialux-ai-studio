@@ -105,3 +105,37 @@ def test_local_catalog_search_tool_is_registered(tmp_path):
     result = dispatch("catalog_search_local", {"path": str(tmp_path), "sort_by": "name"})
     assert result["ok"] is True
     assert result["data"]["count"] == 1
+
+
+def test_facade_and_dialux_handoff_tools_are_registered():
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["facade_build_rgb_gldf"]["status"] == "implemented"
+    assert tools["dialux_prepare_import_handoff"]["status"] == "implemented"
+    assert tools["dialux_launch"]["status"] == "partial"
+    assert tools["dialux_run_calculation"]["status"] == "planned"
+
+
+def test_rgb_gldf_handler_rejects_incomplete_channels(tmp_path):
+    result = dispatch(
+        "facade_build_rgb_gldf",
+        {
+            "output_path": str(tmp_path / "fixture.gldf"),
+            "manufacturer": "Test",
+            "product_number": "RGB-1",
+            "product_name": "RGB test",
+            "rated_input_power_w": 30,
+            "channels": [],
+        },
+    )
+    assert result["ok"] is False
+    assert result["error"]["code"] == "GLDF_BUILD_ERROR"
+
+
+def test_dialux_launch_requires_explicit_confirmation():
+    result = dispatch(
+        "dialux_launch",
+        {"executable_path": "C:/DIALux/DIALux.exe", "user_confirmed": False},
+    )
+    assert result["ok"] is False
+    assert result["error"]["code"] == "DIALUX_LAUNCH_ERROR"
+    assert "user_confirmed=true" in result["error"]["message"]
