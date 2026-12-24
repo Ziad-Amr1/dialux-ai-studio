@@ -1,17 +1,8 @@
 """Local tool handler registry for DIALux AI Studio.
 
-Implements the read/proposal portion of ``docs/MCP_TOOL_SPECIFICATION.md`` as a plain
-Python dispatch layer (no MCP SDK dependency yet, per Phase 0/3 plan). Every tool returns
-``{ ok, data, error?, provenance, request_id }``.
-
-Honest capability gating:
-- Read + local-proposal tools are implemented here.
-- DIALux write tools (place/configure/calculate/export-in-DIALux) return
-  ``CAPABILITY_UNSUPPORTED`` - they are NOT faked. Native writes require the gated bridge
-  (Phase 2+) and approval tokens.
-- Photometry comes only from user-supplied local files; no catalog download or redistribution.
+External calculations are clearly labeled and never presented as native DIALux results.
+Native DIALux writes remain gated behind the approved bridge.
 """
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,10 +11,16 @@ from typing import Any
 
 from dialux_lighting import (
     Area,
+    CalculationError,
     CatalogError,
+    ConfigurationError,
     LayoutError,
+    LuminaireConfiguration,
+    LuminaireInstance,
     RequirementError,
+    calculate_horizontal_grid,
     load_catalog,
+    load_ies_photometry,
     parse_requirements,
     propose_layout,
 )
@@ -113,11 +110,72 @@ def _handle_parse_requirements(args: dict[str, Any]) -> dict[str, Any]:
     return _ok({"requirements": [r.to_dict() for r in parsed]}, "project-target")
 
 
+def _handle_configure_variant(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        config = LuminaireConfiguration(
+            photometry_id=str(args.get("photometry_id") or ""),
+            quantity=int(args.get("quantity", 1)),
+            dimming_fraction=float(args.get("dimming_fraction", 1.0)),
+            mounting_height_m=float(args.get("mounting_height_m", 3.0)),
+            tilt_deg=float(args.get("tilt_deg", 0.0)),
+            rotation_deg=float(args.get("rotation_deg", 0.0)),
+            cct_k=int(args["cct_k"]) if args.get("cct_k") is not None else None,
+            cri=int(args["cri"]) if args.get("cri") is not None else None,
+            light_color_mode=str(args.get("light_color_mode", "white")),
+            rgb_hex=args.get("rgb_hex"),
+            luminous_flux_override_lm=args.get("luminous_flux_override_lm"),
+            power_override_w=args.get("power_override_w"),
+        )
+    except (ConfigurationError, TypeError, ValueError) as exc:
+        return _err("CONFIGURATION_ERROR", str(exc))
+    return _ok(config.to_dict(), "user-luminaire-variant-metadata")
+
+
+def _handle_external_calculation(args: dict[str, Any]) -> dict[str, Any]:
+    items = args.get("luminaires")
+    if not isinstance(items, list) or not items:
+        return _err("INVALID_ARGUMENTS", "non-empty luminaires list is required")
+    try:
+        instances = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("ies_path"):
+                raise CalculationError("each luminaire requires an ies_path")
+            photometry = load_ies_photometry(item["ies_path"])
+            instances.append(
+                LuminaireInstance(
+                    photometry=photometry,
+                    x_m=float(item["x_m"]),
+                    y_m=float(item["y_m"]),
+                    mounting_height_m=float(item["mounting_height_m"]),
+                    rotation_deg=float(item.get("rotation_deg", 0.0)),
+                    tilt_deg=float(item.get("tilt_deg", 0.0)),
+                    dimming=float(item.get("dimming", 1.0)),
+                    quantity=int(item.get("quantity", 1)),
+                    power_override_w=(
+                        float(item["power_override_w"])
+                        if item.get("power_override_w") is not None
+                        else None
+                    ),
+                )
+            )
+        result = calculate_horizontal_grid(
+            instances,
+            width_m=float(args["width_m"]),
+            length_m=float(args["length_m"]),
+            grid_spacing_m=float(args.get("grid_spacing_m", 1.0)),
+            plane_height_m=float(args.get("plane_height_m", 0.0)),
+            maintenance_factor=float(args.get("maintenance_factor", 1.0)),
+        )
+    except (CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("CALCULATION_ERROR", str(exc))
+    return _ok(result.to_dict(), "external-photometric-calculation")
+
+
 def _unsupported(name: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def handler(args: dict[str, Any]) -> dict[str, Any]:
         return _err(
             UNSUPPORTED_ERROR,
-            f"{name} requires the gated DIALux bridge (Phase 2+) and approval; not implemented",
+            f"{name} requires a verified, approval-gated DIALux backend; not implemented",
         )
 
     return handler
@@ -153,12 +211,26 @@ def build_registry() -> dict[str, ToolDefinition]:
             _handle_parse_requirements,
             "Validate tagged lighting requirements",
         ),
+        ToolDefinition(
+            "luminaire_configure_variant",
+            "read",
+            "implemented",
+            _handle_configure_variant,
+            "Validate non-destructive CCT/RGB/dimming and luminaire variant metadata",
+        ),
+        ToolDefinition(
+            "design_calculate_external",
+            "read",
+            "implemented",
+            _handle_external_calculation,
+            "Calculate direct horizontal illuminance from local IES files (not native DIALux)",
+        ),
     ]
     for name in sorted(WRITE_TOOLS):
         entries.append(
             ToolDefinition(name, "write", "planned", _unsupported(name), "Gated DIALux write")
         )
-    return {e.name: e for e in entries}
+    return {entry.name: entry for entry in entries}
 
 
 REGISTRY: dict[str, ToolDefinition] = build_registry()
@@ -169,7 +241,7 @@ def list_tools() -> list[dict[str, Any]]:
 
 
 def dispatch(name: str, arguments: dict[str, Any] | None = None, request_id: str = "") -> dict:
-    """Invoke a registered tool and attach ``request_id`` to the response."""
+    """Invoke a registered tool and attach request_id to the response."""
     args = arguments or {}
     tool = REGISTRY.get(name)
     if tool is None or tool.handler is None:
