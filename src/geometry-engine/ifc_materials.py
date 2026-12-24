@@ -109,10 +109,63 @@ def _split_top_level(value: str) -> list[str]:
     return parts
 
 
+def _skip_step_comment(text: str, index: int) -> int:
+    end = text.find("*/", index + 2)
+    if end < 0:
+        raise IfcMaterialError("unterminated STEP block comment")
+    return end + 2
+
+
+def _next_entity_start(text: str, cursor: int):
+    """Find an entity marker outside STEP strings and block comments."""
+    index = cursor
+    quoted = False
+    while index < len(text):
+        if text[index] == "'":
+            if quoted and index + 1 < len(text) and text[index + 1] == "'":
+                index += 2
+                continue
+            quoted = not quoted
+        elif not quoted:
+            if text.startswith("/*", index):
+                index = _skip_step_comment(text, index)
+                continue
+            if text[index] == "#":
+                match = _ENTITY_START.match(text, index)
+                if match:
+                    return match
+        index += 1
+    return None
+
+
+def _strip_step_comments(value: str) -> str:
+    """Remove block comments outside quoted STEP strings."""
+    result: list[str] = []
+    index = 0
+    quoted = False
+    while index < len(value):
+        if value[index] == "'":
+            if quoted and index + 1 < len(value) and value[index + 1] == "'":
+                result.append("''")
+                index += 2
+                continue
+            quoted = not quoted
+            result.append(value[index])
+            index += 1
+            continue
+        if not quoted and value.startswith("/*", index):
+            index = _skip_step_comment(value, index)
+            result.append(" ")
+            continue
+        result.append(value[index])
+        index += 1
+    return "".join(result)
+
+
 def _iter_entities(text: str):
-    """Yield simple STEP entity records; quoted semicolons and nested lists are preserved."""
+    """Yield STEP entity records; strings, comments and nested aggregates are preserved."""
     cursor = 0
-    while match := _ENTITY_START.search(text, cursor):
+    while match := _next_entity_start(text, cursor):
         entity_id = int(match.group(1))
         entity_type = match.group(2).upper()
         open_index = match.end() - 1
@@ -127,12 +180,15 @@ def _iter_entities(text: str):
                     continue
                 quoted = not quoted
             elif not quoted:
+                if text.startswith("/*", index):
+                    index = _skip_step_comment(text, index)
+                    continue
                 if char == "(":
                     depth += 1
                 elif char == ")":
                     depth -= 1
                 elif char == ";" and depth == 0:
-                    raw_args = text[open_index + 1:index - 1]
+                    raw_args = _strip_step_comments(text[open_index + 1:index - 1])
                     yield _Entity(entity_id, entity_type, tuple(_split_top_level(raw_args)))
                     cursor = index + 1
                     break
@@ -298,12 +354,12 @@ def _read_entities(path: str | Path) -> tuple[dict[int, _Entity], str | None]:
         raise IfcMaterialError(f"ifc_path must be an existing .ifc file: {source}")
     if source.stat().st_size > 256 * 1024 * 1024:
         raise IfcMaterialError("IFC file exceeds the 256 MB inspection limit")
+    raw = source.read_bytes()
     try:
-        text = source.read_text(encoding="utf-8-sig", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise IfcMaterialError(
-            "IFC text is not valid UTF-8; export IFC using UTF-8 encoding"
-        ) from exc
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # STEP exchange files may use an ISO-8859-1 page encoding.
+        text = raw.decode("latin-1")
     if "ISO-10303-21" not in text[:8192]:
         raise IfcMaterialError("IFC file is missing the ISO-10303-21 STEP header")
     entities: dict[int, _Entity] = {}
