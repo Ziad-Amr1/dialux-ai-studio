@@ -161,3 +161,13 @@ Before using this for a real facade design, validate with vendor asymmetric wall
 - GLDF RGB channel and spectrum references: https://gldf.io/docs/structure/light-sources/
 - GLDF spectrum file structure: https://gldf.io/docs/structure/spectrums/
 - DIALux IFC import/export and GLDF file exchange context: https://evo.support-en.dial.de/support/solutions/articles/9000073195-stf-data-exchange
+
+
+## 7. Merge readiness
+
+- Working branch: `feature/facade-lighting-merge-ready-v2`
+- Target: `main`
+- The branch was created from the current `main` tip after the earlier feature work had already landed there. It is not based on an older feature branch.
+- The current compare check reports `behind_by = 0`; no main commits need to be merged into this branch before review.
+- Keep the PR as the review gate. Do not merge until the latest PR head has green Windows CI and the owner has reviewed the capability limitations.
+- A squash merge is preferred to keep the 40+ small file-edit commits out of the mainline history.
