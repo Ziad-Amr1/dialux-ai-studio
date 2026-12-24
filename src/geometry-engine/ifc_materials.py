@@ -237,7 +237,6 @@ def _material_name_ids(
 
 def _reflectance_profile(material_name: str, ifc_type: str) -> str | None:
     name = material_name.casefold()
-    object_type = ifc_type.upper()
     if any(word in name for word in ("glass", "glazing", "mirror", "polished metal", "chrome")):
         return None
     if any(word in name for word in ("black", "dark", "charcoal")):
