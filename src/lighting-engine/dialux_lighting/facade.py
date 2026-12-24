@@ -381,8 +381,13 @@ def calculate_facade_grid(
             ]
             lux = sum(contributions)
             values.append(lux)
+            point_type_values: dict[str, float] = {}
             for light, contribution in zip(lights, contributions, strict=True):
-                type_values.setdefault(light.luminaire_type, []).append(contribution)
+                point_type_values[light.luminaire_type] = (
+                    point_type_values.get(light.luminaire_type, 0.0) + contribution
+                )
+            for kind, contribution in point_type_values.items():
+                type_values.setdefault(kind, []).append(contribution)
             sample = {"x_m": round(x, 4), "z_m": round(z, 4), "vertical_lux": lux}
             samples.append(sample)
             rgb_samples.append(
