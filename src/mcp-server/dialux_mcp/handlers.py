@@ -397,7 +397,10 @@ def _handle_propose_material_plan(args: dict[str, Any]) -> dict[str, Any]:
         return _err("INVALID_ARGUMENTS", "ifc_path is required")
     overrides = args.get("overrides", {})
     if not isinstance(overrides, dict):
-        return _err("INVALID_ARGUMENTS", "overrides must be an object keyed by material name or profile")
+        return _err(
+            "INVALID_ARGUMENTS",
+            "overrides must be an object keyed by material name or profile",
+        )
     try:
         result = propose_material_plan(str(args["ifc_path"]), overrides=overrides)
     except (IfcMaterialError, OSError, TypeError, ValueError) as exc:
@@ -450,7 +453,10 @@ def build_registry() -> dict[str, ToolDefinition]:
             "read",
             "implemented",
             _handle_propose_material_plan,
-            "Create an approval-only reflectance proposal from IFC materials; does not apply changes",
+            (
+                "Create an approval-only reflectance proposal from IFC materials; "
+                "does not apply changes"
+            ),
         ),
         ToolDefinition(
             "design_calculate_facade",
@@ -467,7 +473,10 @@ def build_registry() -> dict[str, ToolDefinition]:
             "read",
             "partial",
             _handle_dialux_version,
-            "Read the running DIALux executable version; exact match does not enable unverified UI writes",
+            (
+                "Read the running DIALux executable version; exact match does not "
+                "enable unverified UI writes"
+            ),
         ),
         ToolDefinition(
             "dialux_open_working_copy",
