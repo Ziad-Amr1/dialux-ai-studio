@@ -1,5 +1,15 @@
-"""Lighting engine: local catalog, requirement schema and placement proposals."""
+"""Lighting engine: local catalog, photometry, calculation and layout proposals."""
 
+from .calculation import (
+    CalculationError,
+    CalculationResult,
+    IesPhotometry,
+    LuminaireInstance,
+    calculate_horizontal_grid,
+    candela_at,
+    load_ies_photometry,
+    parse_ies_photometry,
+)
 from .catalog import PROVENANCE as CATALOG_PROVENANCE
 from .catalog import (
     Catalog,
@@ -10,6 +20,7 @@ from .catalog import (
     parse_ldt,
     parse_photometry,
 )
+from .configuration import ConfigurationError, LuminaireConfiguration
 from .layout import PROVENANCE as PROPOSAL_PROVENANCE
 from .layout import Area, LayoutError, Placement, Proposal, propose_layout
 from .requirements import LEVELS, METRICS, Requirement, RequirementError, parse_requirements
@@ -20,16 +31,26 @@ __all__ = [
     "METRICS",
     "PROPOSAL_PROVENANCE",
     "Area",
+    "CalculationError",
+    "CalculationResult",
     "Catalog",
     "CatalogError",
+    "ConfigurationError",
+    "IesPhotometry",
     "LayoutError",
     "Luminaire",
+    "LuminaireConfiguration",
+    "LuminaireInstance",
     "Placement",
     "Proposal",
     "Requirement",
     "RequirementError",
+    "calculate_horizontal_grid",
+    "candela_at",
     "load_catalog",
+    "load_ies_photometry",
     "parse_ies",
+    "parse_ies_photometry",
     "parse_ldt",
     "parse_photometry",
     "parse_requirements",
