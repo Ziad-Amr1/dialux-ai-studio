@@ -9,7 +9,7 @@ import math
 from dataclasses import asdict, dataclass
 from typing import Iterable
 
-from .calculation import CalculationError, IesPhotometry, candela_at
+from .calculation import IesPhotometry, candela_at
 
 
 class FacadeLightingError(ValueError):
@@ -157,6 +157,24 @@ def _direct_vertical_lux(
     c_angle = math.degrees(
         math.atan2(_dot(ray, vertical_ref), _dot(ray, horizontal_ref))
     ) % 360.0
+    # Never let the underlying interpolator silently clamp an unrepresented angle.
+    if not (
+        luminaire.photometry.vertical_angles_deg[0] - 1e-6
+        <= gamma
+        <= luminaire.photometry.vertical_angles_deg[-1] + 1e-6
+    ):
+        raise FacadeLightingError(
+            f"IES vertical-angle coverage does not include requested gamma={gamma:.2f} deg"
+        )
+    if not (
+        luminaire.photometry.horizontal_angles_deg[0] - 1e-6
+        <= c_angle
+        <= luminaire.photometry.horizontal_angles_deg[-1] + 1e-6
+    ):
+        raise FacadeLightingError(
+            f"IES C-angle coverage does not include requested C={c_angle:.2f} deg; "
+            "symmetry expansion is not inferred"
+        )
     intensity = candela_at(luminaire.photometry, gamma, c_angle)
     incidence = max(0.0, _dot(facade_normal, _unit(
         (luminaire.x_m - point[0], luminaire.y_m - point[1], luminaire.z_m - point[2])
