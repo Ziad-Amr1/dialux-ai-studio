@@ -465,6 +465,13 @@ def build_registry() -> dict[str, ToolDefinition]:
             "Parse a PDF exported by DIALux evo with native report provenance",
         ),
         ToolDefinition(
+            "dialux_ui_dump",
+            "read",
+            "partial",
+            _handle_dialux_ui_dump,
+            "Read a bounded DIALux UI control tree for exact version-specific automation discovery",
+        ),
+        ToolDefinition(
             "design_propose_layout",
             "read",
             "implemented",
