@@ -1,0 +1,164 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from ifc_materials import (
+    IfcMaterialError,
+    inspect_ifc_materials,
+    propose_material_plan,
+)
+
+IFC_HEADER = """ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');
+FILE_NAME('test.ifc','2026-12-24T12:00:00',('Test'),('OpenAI'),'','','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+"""
+
+IFC_FOOTER = """
+ENDSEC;
+END-ISO-10303-21;
+"""
+
+
+def write_ifc(tmp_path: Path, body: str, name: str = "model.ifc") -> Path:
+    path = tmp_path / name
+    path.write_text(IFC_HEADER + body + IFC_FOOTER, encoding="utf-8")
+    return path
+
+
+def test_inspect_direct_material_and_explicit_reflectance(tmp_path: Path) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'North wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Matte white paint',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+#4=IFCPROPERTYSINGLEVALUE('Reflectance',$,IFCREAL(0.72),$);
+#5=IFCPROPERTYSET('pset',$,'Pset_Lighting',$,(#4));
+#6=IFCRELDEFINESBYPROPERTIES('rel-property',$,'',$,(#1),#5);
+""",
+    )
+
+    report = inspect_ifc_materials(path)
+
+    assert report["schema"] == "IFC4"
+    assert report["building_element_count"] == 1
+    wall = report["elements"][0]
+    assert wall["global_id"] == "wall-guid"
+    assert wall["name"] == "North wall"
+    assert wall["material_names"] == ["Matte white paint"]
+    assert wall["explicit_reflectance"]["value"] == 0.72
+    assert wall["materials"][0]["reflectance_source"] == "IFC property set"
+    assert wall["materials"][0]["applied"] is False
+
+
+def test_inspect_material_layer_set_recursively_resolves_layers(tmp_path: Path) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCSLAB('slab-guid',$,'Floor slab',$,$,$,$,$,.FLOOR.);
+#2=IFCMATERIAL('Unpainted concrete',$,$);
+#3=IFCMATERIALLAYER(#2,0.20,$,$);
+#4=IFCMATERIALLAYERSET((#3),'Concrete build-up',$);
+#5=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#4);
+""",
+    )
+
+    report = inspect_ifc_materials(path)
+    slab = report["elements"][0]
+
+    assert slab["material_names"] == ["Unpainted concrete"]
+    material = slab["materials"][0]
+    assert material["suggested_profile"] == "unpainted_concrete"
+    assert material["suggestion"]["default"] == 0.40
+
+
+def test_material_plan_is_proposal_only_and_uses_user_override(tmp_path: Path) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'West wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Unknown composite',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+""",
+    )
+
+    plan = propose_material_plan(path, overrides={"Unknown composite": 0.63})
+
+    assert plan["item_count"] == 1
+    item = plan["items"][0]
+    assert item["action"] == "review_user_override"
+    assert item["proposed_reflectance"] == 0.63
+    assert item["requires_approval"] is True
+    assert item["applied"] is False
+    assert plan["execution"] == {
+        "status": "proposal_only",
+        "ifc_modified": False,
+        "dialux_modified": False,
+        "native_calculation_started": False,
+        "requires_user_approval": True,
+    }
+
+
+def test_unknown_and_specular_materials_are_not_assigned_guessed_reflectance(
+    tmp_path: Path,
+) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'Feature wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Polished aluminium',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+""",
+    )
+
+    plan = propose_material_plan(path)
+
+    assert plan["items"][0]["action"] == "manual_review_required"
+    assert plan["items"][0]["proposed_reflectance"] is None
+
+
+def test_reflectance_percent_property_is_normalized_to_fraction(tmp_path: Path) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'Wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Paint',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+#4=IFCPROPERTYSINGLEVALUE('Reflection Factor',$,IFCREAL(72),$);
+#5=IFCPROPERTYSET('pset',$,'Pset_Lighting',$,(#4));
+#6=IFCRELDEFINESBYPROPERTIES('rel-property',$,'',$,(#1),#5);
+""",
+    )
+
+    report = inspect_ifc_materials(path)
+
+    assert report["elements"][0]["explicit_reflectance"]["value"] == 0.72
+    assert report["elements"][0]["explicit_reflectance"]["source_value"] == 72.0
+
+
+def test_invalid_ifc_file_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "broken.ifc"
+    path.write_text("not an IFC file", encoding="utf-8")
+
+    with pytest.raises(IfcMaterialError, match="STEP header"):
+        inspect_ifc_materials(path)
+
+
+def test_invalid_user_override_is_rejected(tmp_path: Path) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'Wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Unknown',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+""",
+    )
+
+    with pytest.raises(IfcMaterialError, match="between 0 and 1"):
+        propose_material_plan(path, overrides={"Unknown": 72})
