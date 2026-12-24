@@ -51,7 +51,7 @@ def compact_context(
             {
                 key: _clip(value, max_event_chars)
                 for key, value in event.items()
-                if key in {"type", "summary", "result", "timestamp", "tool", "status", "provenance", "warnings", "artifact_refs"}
+                if key in {\n                    "type", "summary", "result", "timestamp", "tool", "status",\n                    "provenance", "warnings", "artifact_refs",\n                }
                 and value is not None
             }
         )
