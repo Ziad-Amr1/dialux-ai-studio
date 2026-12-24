@@ -103,6 +103,7 @@ MCP tools:
 - `dialux_open_working_copy`: opens a copy of an existing `.evo` project through the repository's allow-listed Windows UI Automation bridge. It requires `user_confirmed=true`.
 - `dialux_select_mode`: selects an allow-listed DIALux mode after confirmation.
 - `dialux_ui_status`: reads process/window status from the current interactive Windows session.
+- `dialux_read_native_report`: parses a PDF exported by DIALux evo and preserves native-report provenance.
 - `dialux_launch`: launches a supplied executable after confirmation, but does not open a project or run a calculation.
 
 The supported handoff sequence is:
@@ -135,6 +136,7 @@ The repository has not established a supported public calculation API. Use the o
 | `dialux_open_working_copy` | partial | Local interactive Windows session only |
 | `dialux_select_mode` | partial | View/mode selection only |
 | `dialux_ui_status` | partial | Read-only local UI/process status |
+| `dialux_read_native_report` | implemented | Read-back of user-exported native DIALux PDF |
 | `dialux_run_calculation` | planned / blocked | No verified native calculation trigger |
 
 ## 6. Verification
