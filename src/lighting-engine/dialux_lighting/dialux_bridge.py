@@ -177,3 +177,24 @@ def inspect_dialux_ui() -> dict[str, Any]:
         return status()
     except UiaError as exc:
         raise DialuxBridgeError(str(exc)) from exc
+
+
+def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
+    """Read a bounded UIA control tree to discover version-specific control identifiers."""
+    if not 1 <= depth <= 10:
+        raise DialuxBridgeError("depth must be between 1 and 10")
+    if not 1 <= max_nodes <= 5000:
+        raise DialuxBridgeError("max_nodes must be between 1 and 5000")
+    try:
+        from dialux_uia import UiaError, dump
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = dump(depth=depth, max_nodes=max_nodes)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not inspect the current window"))
+        )
+    return result
