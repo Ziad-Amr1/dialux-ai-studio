@@ -208,16 +208,16 @@ def _material_name_ids(
     next_refs: list[int] = []
     if kind == "IFCMATERIALLAYER" and args:
         next_refs = _references(args[0])
-    elif kind == "IFCMATERIALLAYERSET" and len(args) >= 3:
-        next_refs = _references(args[2])
+    elif kind == "IFCMATERIALLAYERSET" and args:
+        next_refs = _references(args[0])
     elif kind == "IFCMATERIALLAYERSETUSAGE" and args:
         next_refs = _references(args[0])
     elif kind == "IFCMATERIALCONSTITUENT" and len(args) >= 3:
         next_refs = _references(args[2])
-    elif kind == "IFCMATERIALCONSTITUENTSET" and len(args) >= 3:
-        next_refs = _references(args[2])
-    elif kind == "IFCMATERIALPROFILE" and args:
+    elif kind == "IFCMATERIALCONSTITUENTSET" and args:
         next_refs = _references(args[0])
+    elif kind == "IFCMATERIALPROFILE" and len(args) >= 3:
+        next_refs = _references(args[2])
     elif kind == "IFCMATERIALPROFILESET" and args:
         next_refs = _references(args[0])
     elif kind == "IFCMATERIALPROFILESETUSAGE" and args:
@@ -249,7 +249,7 @@ def _reflectance_profile(material_name: str, ifc_type: str) -> str | None:
     if any(word in name for word in ("concrete", "cement", "render")):
         return "unpainted_concrete"
     if any(word in name for word in ("white", "plaster", "gypsum", "matte paint", "matt paint")):
-        if "ceiling" in name or object_type in ("IFCCOVERING", "IFCSLAB"):
+        if "ceiling" in name:
             return "white_ceiling_finish"
         return "matte_white_finish"
     if any(word in name for word in ("tile", "ceramic", "marble", "limestone", "terrazzo")):
