@@ -39,6 +39,14 @@ def test_status_builds_fixed_argv(fake_env):
     assert not fake_env["kwargs"].get("shell", False)
 
 
+def test_version_probe_is_allow_listed_and_read_only(fake_env):
+    result = client.version()
+    assert result == {"ok": True, "action": "status"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "version"
+    assert not fake_env["kwargs"].get("shell", False)
+
+
 def test_unknown_action_rejected(fake_env):
     with pytest.raises(client.UiaError):
         client.run_action("run-arbitrary-code")
