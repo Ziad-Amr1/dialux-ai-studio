@@ -299,7 +299,11 @@ def _photometry_summary(light: FacadeLuminaire) -> dict[str, object]:
         if intensity >= peak * 0.5
     ]
     c0_index = next(
-        (index for index, angle in enumerate(photometry.horizontal_angles_deg) if abs(angle) < 1e-6),
+        (
+            index
+            for index, angle in enumerate(photometry.horizontal_angles_deg)
+            if abs(angle) < 1e-6
+        ),
         None,
     )
     c180_index = next(
@@ -312,12 +316,10 @@ def _photometry_summary(light: FacadeLuminaire) -> dict[str, object]:
     )
     asymmetry_ratio = None
     if c0_index is not None and c180_index is not None:
-        c0_mean = sum(row[0] for row in photometry.candela[c0_index]) / len(
-            photometry.candela[c0_index]
-        )
-        c180_mean = sum(row[0] for row in photometry.candela[c180_index]) / len(
-            photometry.candela[c180_index]
-        )
+        c0_values = photometry.candela[c0_index]
+        c180_values = photometry.candela[c180_index]
+        c0_mean = sum(c0_values) / len(c0_values)
+        c180_mean = sum(c180_values) / len(c180_values)
         if min(c0_mean, c180_mean) > 0:
             asymmetry_ratio = max(c0_mean, c180_mean) / min(c0_mean, c180_mean)
     return {
