@@ -20,6 +20,7 @@ from .catalog import (
     parse_ldt,
     parse_photometry,
 )
+from .catalog_intelligence import search_local_catalog
 from .configuration import ConfigurationError, LuminaireConfiguration
 from .facade import (
     FacadeGeometry,
@@ -27,7 +28,6 @@ from .facade import (
     FacadeLuminaire,
     calculate_facade_grid,
 )
-from .catalog_intelligence import search_local_catalog
 from .layout import PROVENANCE as PROPOSAL_PROVENANCE
 from .layout import Area, LayoutError, Placement, Proposal, propose_layout
 from .requirements import LEVELS, METRICS, Requirement, RequirementError, parse_requirements
