@@ -29,6 +29,7 @@ from dialux_lighting import (
     calculate_horizontal_grid,
     dump_dialux_ui,
     inspect_dialux_ui,
+    inspect_dialux_version,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
@@ -247,6 +248,14 @@ def _handle_select_dialux_mode(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "local-user-session-ui-automation")
 
 
+def _handle_dialux_version(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_version()
+    except (DialuxBridgeError, OSError) as exc:
+        return _err("DIALUX_VERSION_ERROR", str(exc))
+    return _ok(result, "local-running-executable-version")
+
+
 def _handle_dialux_ui_status(args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = inspect_dialux_ui()
@@ -452,6 +461,13 @@ def build_registry() -> dict[str, ToolDefinition]:
                 "Calculate direct vertical illuminance on a facade grid from Type-C "
                 "IES photometry; external result only"
             ),
+        ),
+        ToolDefinition(
+            "dialux_evo_version",
+            "read",
+            "partial",
+            _handle_dialux_version,
+            "Read the running DIALux executable version; exact match does not enable unverified UI writes",
         ),
         ToolDefinition(
             "dialux_open_working_copy",
