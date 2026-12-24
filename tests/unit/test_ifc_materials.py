@@ -227,7 +227,7 @@ def test_step_comments_and_quoted_entity_markers_are_not_parsed_as_entities(
 /* #90=IFCWALL('ignored',$,'Comment wall',$,$,$,$,$,.NOTDEFINED.); */
 #1=IFCWALL('wall-guid',$,'Wall with #91=IFCBEAM($,$,$); marker',$,$,$,$,$,.NOTDEFINED.);
 #2=IFCMATERIAL('Oak #92=IFCWALL($,$,$); finish',$,$);
-#3=IFCRELASSOCIATESMATERIAL('rel',$,'',$,(#1),#2);
+#3=IFCRELASSOCIATESMATERIAL('rel',$,'','',( #1 ),#2);
 """,
     )
 
