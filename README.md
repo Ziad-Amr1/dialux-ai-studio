@@ -2,9 +2,8 @@
 
 AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha, documentation & feasibility phase.*
 
-> **Honest status:** the local UI bridge can open a hash-verified working copy and select allow-listed views.
-> It does not yet place luminaires or trigger native calculations. Native reports can be read back from PDF.
-> Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md).
+> **Honest status:** the local UI bridge can open a hash-verified working copy, inspect the running executable build, and select allow-listed views. IFC material inspection and approval-only reflectance planning are implemented. It does not yet apply materials, place luminaires, or trigger native calculations. Native reports can be read back from PDF.
+> Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
 
 ## Target
 Python MCP server + C#/.NET 8 DIALux bridge + DIALux evo, with geometry, lighting, QA and evidence engines.
@@ -30,6 +29,8 @@ python scripts/dialux_ai.py catalog ./my_photometry # load local .ldt/.ies (no d
 python scripts/dialux_ai.py propose 10 8 --surface exterior --strategy exterior_street
 python scripts/dialux_ai.py call design_propose_layout --arguments-file args.json
 python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
+# MCP: bim_inspect_ifc_materials / bim_propose_material_plan inspect IFC materials
+# MCP: dialux_evo_version checks the running DIALux build (read-only)
 ```
 
 Lighting-engine scope: local photometry catalog, tagged requirements, interior/exterior
