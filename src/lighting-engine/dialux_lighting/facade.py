@@ -337,6 +337,60 @@ def _photometry_summary(light: FacadeLuminaire) -> dict[str, object]:
     }
 
 
+
+def _mounting_summary(
+    facade: FacadeGeometry,
+    light: FacadeLuminaire,
+    normal: tuple[float, float, float],
+    horizontal: tuple[float, float, float],
+) -> dict[str, object]:
+    offset = (
+        light.x_m - facade.origin_x_m,
+        light.y_m - facade.origin_y_m,
+        light.z_m - facade.origin_z_m,
+    )
+    signed_setback = _dot(offset, normal)
+    aim = _unit(
+        (
+            light.aim_x_m - light.x_m,
+            light.aim_y_m - light.y_m,
+            light.aim_z_m - light.z_m,
+        )
+    )
+    toward_facade = tuple(-component for component in normal)
+    alignment = min(1.0, max(-1.0, _dot(aim, toward_facade)))
+    notes = {
+        "wall_washer": (
+            "Check measured vertical throw and C-plane asymmetry against the vendor wall-wash report."
+        ),
+        "grazing": (
+            "Review the reported setback and aiming against the intended grazing detail; "
+            "surface texture and reflected luminance are not modelled."
+        ),
+        "floodlight": (
+            "Use the measured beam spread and aiming; spill outside the facade grid is not modelled."
+        ),
+        "linear": (
+            "Use individual fixture coordinates; verify the reported spacing against the actual linear run."
+        ),
+    }
+    return {
+        "setback_from_facade_m": abs(signed_setback),
+        "signed_setback_from_facade_m": signed_setback,
+        "setback_to_facade_height_ratio": (
+            abs(signed_setback) / facade.height_m if facade.height_m > 0 else None
+        ),
+        "mounting_height_above_facade_base_m": light.z_m - facade.origin_z_m,
+        "aim_target_local_x_m": (
+            (light.aim_x_m - facade.origin_x_m) * horizontal[0]
+            + (light.aim_y_m - facade.origin_y_m) * horizontal[1]
+        ),
+        "aim_target_z_m": light.aim_z_m - facade.origin_z_m,
+        "aim_deviation_from_facade_normal_deg": math.degrees(math.acos(alignment)),
+        "type_specific_review": notes[light.luminaire_type],
+    }
+
+
 def _type_distribution_analysis(
     facade: FacadeGeometry,
     lights: tuple[FacadeLuminaire, ...],
@@ -499,6 +553,7 @@ def calculate_facade_grid(
                 "product_id": light.product_id,
                 "photometry_file": light.photometry.source_file,
                 "photometry_summary": _photometry_summary(light),
+                "mounting_summary": _mounting_summary(facade, light, normal, horizontal),
                 "cct_k": light.cct_k,
                 "rgb_hex": light.rgb_hex,
                 "colour_mode": (
