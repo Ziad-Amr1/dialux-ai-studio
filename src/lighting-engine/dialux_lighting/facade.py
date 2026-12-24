@@ -151,6 +151,15 @@ def _direct_vertical_lux(
     if math.sqrt(_dot(vertical_ref_raw, vertical_ref_raw)) < 1e-8:
         vertical_ref_raw = (1.0, 0.0, 0.0)
     vertical_ref = _unit(vertical_ref_raw)
+    roll = math.radians(luminaire.roll_deg)
+    cross_axis = _cross(aim, vertical_ref)
+    vertical_ref = _unit(
+        tuple(
+            vertical_ref[i] * math.cos(roll) + cross_axis[i] * math.sin(roll)
+            + aim[i] * _dot(aim, vertical_ref) * (1 - math.cos(roll))
+            for i in range(3)
+        )
+    )
     horizontal_ref = _unit(_cross(vertical_ref, aim))
 
     gamma = math.degrees(math.acos(min(1.0, max(-1.0, _dot(ray, aim)))))
