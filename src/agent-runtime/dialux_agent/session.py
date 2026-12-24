@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from .capability_router import Capability, HumanAction, RouteDecision, assess_capability
-from .efficiency import TaskCheckpoint, compact_context, serialize_compact_context
+from .efficiency import TaskCheckpoint, serialize_compact_context
 
 
 class AgentWorkflowSession:
