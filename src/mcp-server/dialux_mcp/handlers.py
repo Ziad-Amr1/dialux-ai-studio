@@ -9,6 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
+
 from dialux_lighting import (
     Area,
     CalculationError,
@@ -250,6 +252,17 @@ def _handle_dialux_ui_status(args: dict[str, Any]) -> dict[str, Any]:
     except (DialuxBridgeError, OSError) as exc:
         return _err("DIALUX_UI_STATUS_ERROR", str(exc))
     return _ok(result, "local-user-session-ui-automation")
+
+
+
+def _handle_read_native_report(args: dict[str, Any]) -> dict[str, Any]:
+    if not args.get("pdf_path"):
+        return _err("INVALID_ARGUMENTS", "pdf_path is required")
+    try:
+        report = parse_report_pdf(str(args["pdf_path"]))
+    except (DialuxReportError, OSError, ValueError) as exc:
+        return _err("DIALUX_REPORT_ERROR", str(exc))
+    return _ok(report.to_dict(), "native-dialux-report")
 
 
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
