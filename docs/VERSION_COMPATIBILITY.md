@@ -14,6 +14,10 @@ Snapshot: 2026-12-12 (machine-specific details generalised).
 | .NET SDK | 8.0.407, 10.0.302, 11.0.100 | bridge targets **net8.0** to match DIALux's runtime; use SDK 8 for builds |
 | .NET runtimes | 7.0.0, 8.0.10/14/34, 10.0.x, 11.0.0 (NETCore + WindowsDesktop) | 8.0.x present ✔ |
 
+## DIALux 5.14.1.2 runtime preflight
+
+A read-only UIA action (`version`) and MCP tool (`dialux_evo_version`) now report the running executable's file version and exact match against 5.14.1.2. This has not yet been executed against the user's interactive desktop. A matching version does not verify import, UI controls, writes, calculation, or export; those remain disabled until local acceptance tests pass. See [EVO 14.1 automation status](EVO_14_1_AUTOMATION_STATUS.md).
+
 ## Dependencies (planned, none installed yet)
 | Layer | Dependency | Phase | Reason |
 |---|---|---|---|
