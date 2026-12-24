@@ -101,3 +101,64 @@ def launch_dialux(
         "native_calculation_started": False,
         "next_step": "Complete the documented IFC/GLDF import and run the calculation in DIALux evo.",
     }
+
+
+def open_dialux_working_copy(
+    *,
+    project_path: str,
+    work_dir: str | None = None,
+    user_confirmed: bool,
+) -> dict[str, Any]:
+    """Open a verified working copy through the existing allow-listed Windows UIA bridge."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before opening a project copy")
+    try:
+        from dialux_uia import UiaError, open_copy
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = open_copy(project_path, work_dir=work_dir)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(str(result.get("error", "DIALux UIA could not open the working copy")))
+    return {
+        "status": "working_copy_opened",
+        "copy": result.get("copy"),
+        "native_calculation_started": False,
+        "next_step": (
+            "Import the IFC model and GLDF luminaires, place and aim fixtures, "
+            "then run the calculation manually in DIALux evo."
+        ),
+    }
+
+
+def select_dialux_mode(*, mode: str, user_confirmed: bool) -> dict[str, Any]:
+    """Select an allow-listed DIALux mode; does not trigger calculation or save."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before changing DIALux view")
+    try:
+        from dialux_uia import DIALUX_MODES, UiaError, select_mode
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    if mode not in DIALUX_MODES:
+        raise DialuxBridgeError(f"mode is not allow-listed: {mode}")
+    try:
+        result = select_mode(mode)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(str(result.get("error", "DIALux UIA could not select the requested mode")))
+    return {"status": "mode_selected", "mode": mode, "calculation_started": False}
+
+
+def inspect_dialux_ui() -> dict[str, Any]:
+    """Read-only UI/process status from the current interactive Windows session."""
+    try:
+        from dialux_uia import UiaError, status
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        return status()
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
