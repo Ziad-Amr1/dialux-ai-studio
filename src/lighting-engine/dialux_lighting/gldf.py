@@ -13,7 +13,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from defusedxml import ElementTree as ET
+import xml.etree.ElementTree as ET
+
+from defusedxml import ElementTree as SafeET
+from defusedxml.common import DefusedXmlException
 
 from .catalog import CatalogError, parse_photometry
 
@@ -243,7 +246,7 @@ def build_rgb_gldf(
     ET.SubElement(geometry, "EmitterReference", {"emitterId": "rgb_emitter"})
 
     xml_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    ET.fromstring(xml_bytes)
+    SafeET.fromstring(xml_bytes)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("product.xml", xml_bytes)
         for archive_name, source_path in archive_files.items():
@@ -262,7 +265,7 @@ def validate_gldf_package(path: str | Path) -> dict[str, object]:
             names = set(archive.namelist())
             if "product.xml" not in names:
                 raise GldfError("GLDF container is missing product.xml")
-            root = ET.fromstring(archive.read("product.xml"))
+            root = SafeET.fromstring(archive.read("product.xml"))
             file_nodes = root.findall("./GeneralDefinitions/Files/File")
             for node in file_nodes:
                 if node.attrib.get("type") != "localFileName":
@@ -322,8 +325,8 @@ def validate_gldf_package(path: str | Path) -> dict[str, object]:
                 raise GldfError("GLDF contains duplicate or missing RGB channels")
     except zipfile.BadZipFile as exc:
         raise GldfError("invalid GLDF ZIP container") from exc
-    except ET.ParseError as exc:
-        raise GldfError("GLDF product.xml is not well-formed XML") from exc
+    except (ET.ParseError, DefusedXmlException) as exc:
+        raise GldfError("GLDF product.xml is invalid or unsafe XML") from exc
     return {
         "valid_container": True,
         "xml_well_formed": True,
