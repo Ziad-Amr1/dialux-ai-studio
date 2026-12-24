@@ -79,8 +79,10 @@ def assess_capability(
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason=(\n                "The user can supply the missing input or perform the local UI step "
-                "faster than repeated retries."\n            ),
+            reason=(
+                "The user can supply the missing input or perform the local UI step "
+                "faster than repeated retries."
+            ),
             human_action=human_action,
         )
 
@@ -90,21 +92,28 @@ def assess_capability(
                 route=Route.CONFIGURE,
                 capability=capability.name,
                 reason="Safe, local, non-privileged setup can be configured automatically.",
-                setup_steps=(\n                    capability.setup_hint\n                    or "Inspect the local setup instructions and configure the missing setting."\n                ),
+                setup_steps=(
+                    capability.setup_hint
+                    or "Inspect the local setup instructions and configure the missing setting."
+                ),
             )
         if user_has_approved_setup:
             return RouteDecision(
                 route=Route.CONFIGURE,
                 capability=capability.name,
                 reason="User approved setup; perform only the declared setup steps.",
-                setup_steps=(\n                    capability.setup_hint or "Configure the explicitly approved capability."\n                ),
+                setup_steps=(
+                    capability.setup_hint or "Configure the explicitly approved capability."
+                ),
                 approval_required=capability.requires_privilege,
             )
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason=(\n                "Setup is missing. Ask for approval before installing software, changing "
-                "permissions, or accessing privileged locations."\n            ),
+            reason=(
+                "Setup is missing. Ask for approval before installing software, changing "
+                "permissions, or accessing privileged locations."
+            ),
             setup_steps=(capability.setup_hint,) if capability.setup_hint else (),
             approval_required=True,
         )
@@ -113,8 +122,10 @@ def assess_capability(
         return RouteDecision(
             route=Route.ASK_USER,
             capability=capability.name,
-            reason=(\n                "Capability is unavailable; provide a concise handoff instead of retrying "
-                "or generating speculative workarounds."\n            ),
+            reason=(
+                "Capability is unavailable; provide a concise handoff instead of retrying "
+                "or generating speculative workarounds."
+            ),
             human_action=human_action,
         )
 
