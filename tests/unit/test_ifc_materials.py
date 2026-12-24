@@ -216,3 +216,42 @@ END-ISO-10303-21;
     assert report["schema"] == "IFC2X3"
     assert report["elements"][0]["material_names"] == ["Timber"]
     assert report["elements"][0]["materials"][0]["suggested_profile"] == "wood_finish"
+
+
+def test_step_comments_and_quoted_entity_markers_are_not_parsed_as_entities(
+    tmp_path: Path,
+) -> None:
+    path = write_ifc(
+        tmp_path,
+        """
+/* #90=IFCWALL('ignored',$,'Comment wall',$,$,$,$,$,.NOTDEFINED.); */
+#1=IFCWALL('wall-guid',$,'Wall with #91=IFCBEAM($,$,$); marker',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('Oak #92=IFCWALL($,$,$); finish',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel',$,'',$,(#1),#2);
+""",
+    )
+
+    report = inspect_ifc_materials(path)
+
+    assert report["entity_count"] == 3
+    assert report["building_element_count"] == 1
+    wall = report["elements"][0]
+    assert wall["name"] == "Wall with #91=IFCBEAM($,$,$); marker"
+    assert wall["material_names"] == ["Oak #92=IFCWALL($,$,$); finish"]
+
+
+def test_iso_8859_1_ifc_material_names_are_read(tmp_path: Path) -> None:
+    path = tmp_path / "latin1.ifc"
+    source = (
+        "ISO-10303-21;\\nHEADER;\\nFILE_SCHEMA(('IFC4'));\\nENDSEC;\\nDATA;\\n"
+        "#1=IFCWALL('wall-guid',$,'Cafe wall',$,$,$,$,$,.NOTDEFINED.);\\n"
+        "#2=IFCMATERIAL('Wood Café',$,$);\\n"
+        "#3=IFCRELASSOCIATESMATERIAL('rel',$,'',( #1 ),#2);\\n"
+        "ENDSEC;\\nEND-ISO-10303-21;\\n"
+    )
+    path.write_bytes(source.encode("latin-1"))
+
+    report = inspect_ifc_materials(path)
+
+    assert report["elements"][0]["material_names"] == ["Wood Café"]
+    assert report["elements"][0]["materials"][0]["suggested_profile"] == "wood_finish"
