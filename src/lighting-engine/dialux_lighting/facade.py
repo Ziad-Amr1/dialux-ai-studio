@@ -361,14 +361,16 @@ def _mounting_summary(
     alignment = min(1.0, max(-1.0, _dot(aim, toward_facade)))
     notes = {
         "wall_washer": (
-            "Check measured vertical throw and C-plane asymmetry against the vendor wall-wash report."
+            "Check measured vertical throw and C-plane asymmetry against "
+            "the vendor wall-wash report."
         ),
         "grazing": (
             "Review the reported setback and aiming against the intended grazing detail; "
             "surface texture and reflected luminance are not modelled."
         ),
         "floodlight": (
-            "Use the measured beam spread and aiming; spill outside the facade grid is not modelled."
+            "Use the measured beam spread and aiming; spill outside the facade "
+            "grid is not modelled."
         ),
         "linear": (
             "Use individual fixture coordinates; verify the reported spacing against the actual linear run."
