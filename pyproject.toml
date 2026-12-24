@@ -1,10 +1,8 @@
-# Tooling configuration only. No runtime dependencies are declared yet;
-# the MCP SDK dependency is added in Phase 3 (see docs/IMPLEMENTATION_ROADMAP.md).
-# Local-only engines (no DIALux binaries, no network catalog access).
+# Tooling configuration only; no model/provider runtime dependencies are declared.
 [project]
 name = "dialux-ai-studio"
 version = "0.0.0"
-description = "AI automation and MCP integration layer for DIALux evo (pre-alpha, documentation phase)"
+description = "AI automation and MCP integration layer for DIALux evo (pre-alpha)"
 requires-python = ">=3.11"
 dependencies = []
 
@@ -15,13 +13,13 @@ report = ["pypdf>=4", "jinja2>=3"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting", "src/dialux-bridge"]
+src = ["src/agent-runtime", "src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting", "src/dialux-bridge"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting", "dialux_lighting", "dialux_mcp"]
+known-first-party = ["dialux_agent", "dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting", "dialux_lighting", "dialux_mcp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -29,7 +27,7 @@ known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_rep
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src/project-engine", "src/dialux-bridge", "src/reporting", "src/lighting-engine", "src/mcp-server"]
+pythonpath = ["src/agent-runtime", "src/project-engine", "src/dialux-bridge", "src/reporting", "src/lighting-engine", "src/mcp-server"]
 markers = [
   "integration: needs a local DIALux installation",
   "compatibility: version-matrix checks",

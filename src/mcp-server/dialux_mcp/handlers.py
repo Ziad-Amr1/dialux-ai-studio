@@ -14,15 +14,20 @@ from dialux_lighting import (
     CalculationError,
     CatalogError,
     ConfigurationError,
+    FacadeGeometry,
+    FacadeLightingError,
+    FacadeLuminaire,
     LayoutError,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
+    calculate_facade_grid,
     calculate_horizontal_grid,
     load_catalog,
     load_ies_photometry,
     parse_requirements,
     propose_layout,
+    search_local_catalog,
 )
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
@@ -32,6 +37,7 @@ WRITE_TOOLS = frozenset(
         "dialux_create_room",
         "dialux_modify_room",
         "dialux_place_luminaires",
+        "dialux_apply_facade_design",
         "dialux_configure_luminaire",
         "dialux_configure_calculation",
         "dialux_run_calculation",
@@ -74,6 +80,75 @@ def _handle_catalog_load(args: dict[str, Any]) -> dict[str, Any]:
     except (CatalogError, ValueError) as exc:
         return _err("CATALOG_ERROR", str(exc))
     return _ok(catalog.to_dict(), "local-user-photometry")
+
+
+def _handle_catalog_search(args: dict[str, Any]) -> dict[str, Any]:
+    if not args.get("path"):
+        return _err("INVALID_ARGUMENTS", "path is required")
+    try:
+        catalog = load_catalog(args["path"], max_files=int(args.get("max_files", 500)))
+        result = search_local_catalog(
+            catalog,
+            query=str(args.get("query", "")),
+            manufacturer=args.get("manufacturer"),
+            format=args.get("format"),
+            min_flux_lm=float(args["min_flux_lm"]) if args.get("min_flux_lm") is not None else None,
+            max_power_w=float(args["max_power_w"]) if args.get("max_power_w") is not None else None,
+            sort_by=str(args.get("sort_by", "name")),
+        )
+    except (CatalogError, TypeError, ValueError, OSError) as exc:
+        return _err("CATALOG_ERROR", str(exc))
+    return _ok(result, "local-user-photometry")
+
+
+def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
+    facade_spec = args.get("facade")
+    items = args.get("luminaires")
+    if not isinstance(facade_spec, dict) or not isinstance(items, list) or not items:
+        return _err("INVALID_ARGUMENTS", "facade object and non-empty luminaires list are required")
+    try:
+        facade = FacadeGeometry(
+            width_m=float(facade_spec["width_m"]),
+            height_m=float(facade_spec["height_m"]),
+            origin_x_m=float(facade_spec.get("origin_x_m", 0.0)),
+            origin_y_m=float(facade_spec.get("origin_y_m", 0.0)),
+            origin_z_m=float(facade_spec.get("origin_z_m", 0.0)),
+            azimuth_deg=float(facade_spec.get("azimuth_deg", 0.0)),
+            grid_spacing_m=float(facade_spec.get("grid_spacing_m", 0.5)),
+            name=str(facade_spec.get("name", "Facade")),
+        )
+        fixtures = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("ies_path"):
+                raise FacadeLightingError("each facade luminaire requires an ies_path")
+            photometry = load_ies_photometry(item["ies_path"])
+            fixtures.append(
+                FacadeLuminaire(
+                    photometry=photometry,
+                    luminaire_type=str(item["luminaire_type"]),
+                    x_m=float(item["x_m"]),
+                    y_m=float(item["y_m"]),
+                    z_m=float(item["z_m"]),
+                    aim_x_m=float(item["aim_x_m"]),
+                    aim_y_m=float(item["aim_y_m"]),
+                    aim_z_m=float(item["aim_z_m"]),
+                    roll_deg=float(item.get("roll_deg", 0.0)),
+                    dimming=float(item.get("dimming", 1.0)),
+                    quantity=int(item.get("quantity", 1)),
+                    cct_k=int(item["cct_k"]) if item.get("cct_k") is not None else None,
+                    rgb_hex=item.get("rgb_hex"),
+                    product_id=item.get("product_id"),
+                )
+            )
+        result = calculate_facade_grid(
+            facade,
+            fixtures,
+            maintenance_factor=float(args.get("maintenance_factor", 1.0)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.5)),
+        )
+    except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("FACADE_CALCULATION_ERROR", str(exc))
+    return _ok(result.to_dict(), "external-photometric-calculation")
 
 
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
@@ -196,6 +271,23 @@ def build_registry() -> dict[str, ToolDefinition]:
             "implemented",
             _handle_catalog_load,
             "Load user-supplied local LDT/IES photometry files",
+        ),
+        ToolDefinition(
+            "catalog_search_local",
+            "read",
+            "implemented",
+            _handle_catalog_search,
+            "Search and rank metadata from user-supplied local IES/LDT files (no web search)",
+        ),
+        ToolDefinition(
+            "design_calculate_facade",
+            "read",
+            "partial",
+            _handle_facade_calculation,
+            (
+                "Calculate direct vertical illuminance on a facade grid from Type-C "
+                "IES photometry; external result only"
+            ),
         ),
         ToolDefinition(
             "design_propose_layout",

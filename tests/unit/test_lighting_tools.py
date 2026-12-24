@@ -56,3 +56,50 @@ def test_native_calculation_stays_gated():
     result = dispatch("dialux_run_calculation", {})
     assert result["ok"] is False
     assert result["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+
+IES_FACADE = """IESNA:LM-63-2002
+[MANUFAC] Synthetic Wall Washer
+TILT=NONE
+1 1000 1 3 1 1 2 0.1 0.2 0.1 1 0 10
+0 90 180
+0
+100 50 0
+"""
+
+
+def test_facade_calculation_tool_is_registered_and_external(tmp_path):
+    ies_path = tmp_path / "wall-washer.ies"
+    ies_path.write_text(IES_FACADE, encoding="utf-8")
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["design_calculate_facade"]["status"] == "partial"
+    result = dispatch(
+        "design_calculate_facade",
+        {
+            "facade": {"width_m": 1, "height_m": 1, "grid_spacing_m": 1},
+            "luminaires": [
+                {
+                    "ies_path": str(ies_path),
+                    "luminaire_type": "wall_washer",
+                    "x_m": 2,
+                    "y_m": 0,
+                    "z_m": 0.5,
+                    "aim_x_m": 0,
+                    "aim_y_m": 0,
+                    "aim_z_m": 0.5,
+                }
+            ],
+        },
+    )
+    assert result["ok"] is True
+    assert result["provenance"] == "external-photometric-calculation"
+    assert result["data"]["average_vertical_lux"] > 0
+    assert "not a native DIALux" in result["data"]["warnings"][-1]
+
+
+def test_local_catalog_search_tool_is_registered(tmp_path):
+    (tmp_path / "sample.ies").write_text(IES_FACADE, encoding="utf-8")
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["catalog_search_local"]["status"] == "implemented"
+    result = dispatch("catalog_search_local", {"path": str(tmp_path), "sort_by": "name"})
+    assert result["ok"] is True
+    assert result["data"]["count"] == 1
