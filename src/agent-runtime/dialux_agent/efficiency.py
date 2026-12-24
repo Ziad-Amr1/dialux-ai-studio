@@ -75,9 +75,9 @@ def compact_context(
                 "duplicate file contents",
             ],
             "warning": (
-                    "Do not remove safety rules, approval requirements, provenance "
-                    "or unresolved blockers."
-                ),
+                "Do not remove safety rules, approval requirements, provenance "
+                "or unresolved blockers."
+            ),
         },
     }
     return payload
