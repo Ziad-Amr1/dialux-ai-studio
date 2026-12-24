@@ -14,21 +14,33 @@ from dialux_lighting import (
     CalculationError,
     CatalogError,
     ConfigurationError,
+    DialuxBridgeError,
     FacadeGeometry,
     FacadeLightingError,
     FacadeLuminaire,
+    GldfError,
     LayoutError,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
+    RgbChannel,
+    build_rgb_gldf,
     calculate_facade_grid,
     calculate_horizontal_grid,
+    dump_dialux_ui,
+    inspect_dialux_ui,
+    launch_dialux,
     load_catalog,
     load_ies_photometry,
+    open_dialux_working_copy,
     parse_requirements,
+    prepare_dialux_import_handoff,
     propose_layout,
     search_local_catalog,
+    select_dialux_mode,
+    validate_gldf_package,
 )
+from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
 WRITE_TOOLS = frozenset(
@@ -144,11 +156,125 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
             facade,
             fixtures,
             maintenance_factor=float(args.get("maintenance_factor", 1.0)),
-            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.5)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.8)),
+            hotspot_local_prominence_ratio=float(
+                args.get("hotspot_local_prominence_ratio", 1.25)
+            ),
         )
     except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("FACADE_CALCULATION_ERROR", str(exc))
     return _ok(result.to_dict(), "external-photometric-calculation")
+
+
+def _handle_build_rgb_gldf(args: dict[str, Any]) -> dict[str, Any]:
+    items = args.get("channels")
+    if not isinstance(items, list):
+        return _err("INVALID_ARGUMENTS", "channels list with Red, Green and Blue is required")
+    try:
+        channels = tuple(
+            RgbChannel(
+                name=str(item["name"]),
+                photometry_path=str(item["photometry_path"]),
+                spectrum_path=str(item["spectrum_path"]),
+                rated_luminous_flux_lm=float(item["rated_luminous_flux_lm"]),
+            )
+            for item in items
+        )
+        output = build_rgb_gldf(
+            str(args["output_path"]),
+            manufacturer=str(args["manufacturer"]),
+            product_number=str(args["product_number"]),
+            product_name=str(args["product_name"]),
+            channels=channels,
+            rated_input_power_w=float(args["rated_input_power_w"]),
+            description=str(args.get("description", "")),
+        )
+    except (GldfError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("GLDF_BUILD_ERROR", str(exc))
+    return _ok(
+        {"path": str(output), "validation": validate_gldf_package(output)},
+        "user-supplied-photometry-and-spectra",
+    )
+
+
+def _handle_prepare_dialux_handoff(args: dict[str, Any]) -> dict[str, Any]:
+    paths = args.get("gldf_paths", [])
+    if not isinstance(paths, list):
+        return _err("INVALID_ARGUMENTS", "gldf_paths must be a list")
+    try:
+        manifest = prepare_dialux_import_handoff(
+            ifc_path=str(args["ifc_path"]),
+            gldf_paths=tuple(str(path) for path in paths),
+            output_manifest_path=str(args["output_manifest_path"]),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_HANDOFF_ERROR", str(exc))
+    return _ok(manifest, "supported-ifc-gldf-file-exchange")
+
+
+def _handle_launch_dialux(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = launch_dialux(
+            executable_path=str(args["executable_path"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_LAUNCH_ERROR", str(exc))
+    return _ok(result, "local-windows-process-launch")
+
+
+def _handle_open_dialux_copy(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = open_dialux_working_copy(
+            project_path=str(args["project_path"]),
+            work_dir=str(args["work_dir"]) if args.get("work_dir") else None,
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_OPEN_COPY_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_select_dialux_mode(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = select_dialux_mode(
+            mode=str(args["mode"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_dialux_ui_status(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_ui()
+    except (DialuxBridgeError, OSError) as exc:
+        return _err("DIALUX_UI_STATUS_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+
+def _handle_read_native_report(args: dict[str, Any]) -> dict[str, Any]:
+    if not args.get("pdf_path"):
+        return _err("INVALID_ARGUMENTS", "pdf_path is required")
+    try:
+        report = parse_report_pdf(str(args["pdf_path"]))
+    except (DialuxReportError, OSError, ValueError) as exc:
+        return _err("DIALUX_REPORT_ERROR", str(exc))
+    return _ok(report.to_dict(), "native-dialux-report")
+
+
+
+def _handle_dialux_ui_dump(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = dump_dialux_ui(
+            depth=int(args.get("depth", 5)),
+            max_nodes=int(args.get("max_nodes", 1000)),
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_DUMP_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
 
 
 def _handle_propose_layout(args: dict[str, Any]) -> dict[str, Any]:
@@ -288,6 +414,62 @@ def build_registry() -> dict[str, ToolDefinition]:
                 "Calculate direct vertical illuminance on a facade grid from Type-C "
                 "IES photometry; external result only"
             ),
+        ),
+        ToolDefinition(
+            "dialux_open_working_copy",
+            "action",
+            "partial",
+            _handle_open_dialux_copy,
+            "Open a hash-verified working copy through the allow-listed local Windows UI bridge",
+        ),
+        ToolDefinition(
+            "dialux_select_mode",
+            "action",
+            "partial",
+            _handle_select_dialux_mode,
+            "Select an allow-listed DIALux UI mode; does not run or save calculations",
+        ),
+        ToolDefinition(
+            "dialux_ui_status",
+            "read",
+            "partial",
+            _handle_dialux_ui_status,
+            "Read DIALux process and UI status from the current interactive Windows session",
+        ),
+        ToolDefinition(
+            "facade_build_rgb_gldf",
+            "write",
+            "implemented",
+            _handle_build_rgb_gldf,
+            "Build a GLDF RGB luminaire package from measured per-channel photometry and SPDs",
+        ),
+        ToolDefinition(
+            "dialux_prepare_import_handoff",
+            "write",
+            "implemented",
+            _handle_prepare_dialux_handoff,
+            "Validate IFC/GLDF inputs and prepare a manual DIALux evo import handoff",
+        ),
+        ToolDefinition(
+            "dialux_launch",
+            "action",
+            "partial",
+            _handle_launch_dialux,
+            "Launch a supplied DIALux executable after explicit confirmation; no calculation",
+        ),
+        ToolDefinition(
+            "dialux_read_native_report",
+            "read",
+            "implemented",
+            _handle_read_native_report,
+            "Parse a PDF exported by DIALux evo with native report provenance",
+        ),
+        ToolDefinition(
+            "dialux_ui_dump",
+            "read",
+            "partial",
+            _handle_dialux_ui_dump,
+            "Read a bounded DIALux UI control tree for exact version-specific automation discovery",
         ),
         ToolDefinition(
             "design_propose_layout",

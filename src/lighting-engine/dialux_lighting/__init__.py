@@ -22,12 +22,22 @@ from .catalog import (
 )
 from .catalog_intelligence import search_local_catalog
 from .configuration import ConfigurationError, LuminaireConfiguration
+from .dialux_bridge import (
+    DialuxBridgeError,
+    dump_dialux_ui,
+    inspect_dialux_ui,
+    launch_dialux,
+    open_dialux_working_copy,
+    prepare_dialux_import_handoff,
+    select_dialux_mode,
+)
 from .facade import (
     FacadeGeometry,
     FacadeLightingError,
     FacadeLuminaire,
     calculate_facade_grid,
 )
+from .gldf import GldfError, RgbChannel, build_rgb_gldf, validate_gldf_package
 from .layout import PROVENANCE as PROPOSAL_PROVENANCE
 from .layout import Area, LayoutError, Placement, Proposal, propose_layout
 from .requirements import LEVELS, METRICS, Requirement, RequirementError, parse_requirements
@@ -39,6 +49,9 @@ __all__ = [
     "PROPOSAL_PROVENANCE",
     "Area",
     "CalculationError",
+    "DialuxBridgeError",
+    "GldfError",
+    "RgbChannel",
     "FacadeGeometry",
     "FacadeLightingError",
     "FacadeLuminaire",
@@ -57,6 +70,14 @@ __all__ = [
     "RequirementError",
     "calculate_horizontal_grid",
     "calculate_facade_grid",
+    "build_rgb_gldf",
+    "validate_gldf_package",
+    "prepare_dialux_import_handoff",
+    "launch_dialux",
+    "open_dialux_working_copy",
+    "select_dialux_mode",
+    "inspect_dialux_ui",
+    "dump_dialux_ui",
     "search_local_catalog",
     "candela_at",
     "load_catalog",

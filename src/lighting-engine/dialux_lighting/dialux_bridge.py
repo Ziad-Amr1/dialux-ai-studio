@@ -1,0 +1,200 @@
+"""Supported file-exchange handoff for DIALux evo.
+
+This module prepares IFC + GLDF inputs and can launch an explicitly supplied DIALux
+executable after confirmation. It does not automate luminaire placement, calculation,
+rendering, or report export; those require a verified, version-specific local workflow.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from .gldf import GldfError, validate_gldf_package
+
+
+class DialuxBridgeError(ValueError):
+    """Invalid import package or unsupported local execution request."""
+
+
+def prepare_dialux_import_handoff(
+    *,
+    ifc_path: str,
+    gldf_paths: tuple[str, ...] = (),
+    output_manifest_path: str,
+) -> dict[str, Any]:
+    """Validate supported input files and write a manual DIALux import manifest."""
+    ifc = Path(ifc_path).expanduser().resolve()
+    if not ifc.is_file() or ifc.suffix.lower() != ".ifc":
+        raise DialuxBridgeError(f"ifc_path must be an existing IFC file: {ifc}")
+    with ifc.open("rb") as stream:
+        header = stream.read(64)
+    if b"ISO-10303-21" not in header:
+        raise DialuxBridgeError("IFC file is missing the ISO-10303-21 STEP header")
+
+    gldf_reports = []
+    for item in gldf_paths:
+        try:
+            gldf_reports.append(validate_gldf_package(item))
+        except GldfError as exc:
+            raise DialuxBridgeError(str(exc)) from exc
+
+    manifest = {
+        "created_at": datetime.now(UTC).isoformat(),
+        "status": "ready_for_manual_dialux_import",
+        "execution_mode": "supported_file_exchange_with_human_handoff",
+        "ifc_model": str(ifc),
+        "gldf_packages": gldf_reports,
+        "steps": [
+            "Open DIALux evo 14 or later.",
+            "Import the IFC model using the supported IFC import workflow (DIALux Pro required).",
+            (
+                "Import the supplied GLDF luminaire packages into the luminaire workflow "
+                "(GLDF requires DIALux evo 12 or later)."
+            ),
+            (
+                "Place the luminaires in the model and assign the intended variants "
+                "and mounting positions."
+            ),
+            (
+                "Set aiming, light scenes, calculation objects and project-specific "
+                "calculation settings."
+            ),
+            "Run the calculation inside DIALux evo and inspect the native result visualisations.",
+            "Export the DIALux report and the lighting model as IFC for independent read-back.",
+            "Return the exported report and IFC to the agent for verification.",
+        ],
+        "not_automated": [
+            "IFC import into the running DIALux process",
+            "Luminaire placement and aiming",
+            "Starting a DIALux calculation",
+            "Rendering and report export",
+            "Native result read-back",
+        ],
+        "verification": {
+            "ifc_header": "valid",
+            "gldf_container_checks": "performed",
+            "gldf_xsd_validation": "not_performed",
+            "dialux_import_test": "not_performed",
+            "native_calculation_test": "not_performed",
+        },
+    }
+    output = Path(output_manifest_path).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    manifest["manifest_path"] = str(output)
+    return manifest
+
+
+def launch_dialux(
+    *,
+    executable_path: str,
+    user_confirmed: bool,
+) -> dict[str, Any]:
+    """Launch DIALux evo only after explicit confirmation; does not run calculations."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before launching DIALux")
+    if os.name != "nt":
+        raise DialuxBridgeError("DIALux evo launch is supported only on Windows")
+    executable = Path(executable_path).expanduser().resolve()
+    if not executable.is_file() or executable.suffix.lower() != ".exe":
+        raise DialuxBridgeError(f"executable_path must be an existing Windows .exe: {executable}")
+    process = subprocess.Popen([str(executable)], close_fds=True)  # noqa: S603 - explicit .exe path, no shell
+    return {
+        "status": "launched",
+        "pid": process.pid,
+        "executable": str(executable),
+        "native_calculation_started": False,
+        "next_step": (
+            "Complete the documented IFC/GLDF import and run the calculation in DIALux evo."
+        ),
+    }
+
+
+def open_dialux_working_copy(
+    *,
+    project_path: str,
+    work_dir: str | None = None,
+    user_confirmed: bool,
+) -> dict[str, Any]:
+    """Open a verified working copy through the existing allow-listed Windows UIA bridge."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before opening a project copy")
+    try:
+        from dialux_uia import UiaError, open_copy
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = open_copy(project_path, work_dir=work_dir)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not open the working copy"))
+        )
+    return {
+        "status": "working_copy_opened",
+        "copy": result.get("copy"),
+        "native_calculation_started": False,
+        "next_step": (
+            "Import the IFC model and GLDF luminaires, place and aim fixtures, "
+            "then run the calculation manually in DIALux evo."
+        ),
+    }
+
+
+def select_dialux_mode(*, mode: str, user_confirmed: bool) -> dict[str, Any]:
+    """Select an allow-listed DIALux mode; does not trigger calculation or save."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before changing DIALux view")
+    try:
+        from dialux_uia import DIALUX_MODES, UiaError, select_mode
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    if mode not in DIALUX_MODES:
+        raise DialuxBridgeError(f"mode is not allow-listed: {mode}")
+    try:
+        result = select_mode(mode)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not select the requested mode"))
+        )
+    return {"status": "mode_selected", "mode": mode, "calculation_started": False}
+
+
+def inspect_dialux_ui() -> dict[str, Any]:
+    """Read-only UI/process status from the current interactive Windows session."""
+    try:
+        from dialux_uia import UiaError, status
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        return status()
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+
+
+def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
+    """Read a bounded UIA control tree to discover version-specific control identifiers."""
+    if not 1 <= depth <= 10:
+        raise DialuxBridgeError("depth must be between 1 and 10")
+    if not 1 <= max_nodes <= 5000:
+        raise DialuxBridgeError("max_nodes must be between 1 and 5000")
+    try:
+        from dialux_uia import UiaError, dump
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = dump(depth=depth, max_nodes=max_nodes)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux UIA could not inspect the current window"))
+        )
+    return result

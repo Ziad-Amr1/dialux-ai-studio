@@ -83,7 +83,10 @@ class FacadeLightingResult:
     grid_spacing_m: float
     hotspot_threshold_ratio: float
     hotspot_count: int
-    grid: tuple[dict[str, float], ...]
+    hotspot_points: tuple[dict[str, float], ...]
+    grid: tuple[dict[str, object], ...]
+    rgb_preview_grid: tuple[dict[str, object], ...]
+    type_analysis: tuple[dict[str, object], ...]
     luminaire_summary: tuple[dict, ...]
     warnings: tuple[str, ...]
 
@@ -194,12 +197,261 @@ def _direct_vertical_lux(
     return intensity * incidence * luminaire.dimming * luminaire.quantity / (distance**2)
 
 
+
+def _srgb_to_linear(channel: int) -> float:
+    value = channel / 255.0
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _linear_to_srgb(value: float) -> int:
+    value = min(1.0, max(0.0, value))
+    encoded = 12.92 * value if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+    return round(encoded * 255)
+
+
+def _rgb_preview(
+    contributions: list[float],
+    lights: tuple[FacadeLuminaire, ...],
+    total_lux: float,
+    reference_lux: float = 500.0,
+) -> str | None:
+    """Relative lux-weighted sRGB preview; not a spectral or colourimetric calculation."""
+    if not all(light.rgb_hex for light in lights):
+        return None
+    total = sum(contributions)
+    if total <= 0:
+        return "#000000"
+    mixed = [0.0, 0.0, 0.0]
+    for contribution, light in zip(contributions, lights, strict=True):
+        channels = tuple(int(light.rgb_hex[index:index + 2], 16) for index in (1, 3, 5))
+        for index, channel in enumerate(channels):
+            mixed[index] += contribution * _srgb_to_linear(channel) / total
+    brightness = min(1.0, max(0.0, total_lux / reference_lux))
+    return "#" + "".join(f"{_linear_to_srgb(channel * brightness):02X}" for channel in mixed)
+
+
+def detect_hotspots(
+    samples: list[dict[str, object]],
+    *,
+    x_count: int,
+    z_count: int,
+    average_lux: float,
+    global_threshold_ratio: float = 1.8,
+    local_prominence_ratio: float = 1.25,
+) -> tuple[dict[str, float], ...]:
+    """Flag local maxima that exceed both global and neighborhood thresholds."""
+    if x_count < 1 or z_count < 1 or len(samples) != x_count * z_count:
+        raise FacadeLightingError("grid dimensions do not match sample count")
+    if global_threshold_ratio < 1 or local_prominence_ratio <= 1:
+        raise FacadeLightingError("hotspot ratios must be >= 1 and > 1 respectively")
+    matrix = [
+        [float(samples[z * x_count + x]["vertical_lux"]) for x in range(x_count)]
+        for z in range(z_count)
+    ]
+    threshold = average_lux * global_threshold_ratio
+    hotspots: list[dict[str, float]] = []
+    for z in range(z_count):
+        for x in range(x_count):
+            value = matrix[z][x]
+            neighbours = [
+                matrix[nz][nx]
+                for nz in range(max(0, z - 1), min(z_count, z + 2))
+                for nx in range(max(0, x - 1), min(x_count, x + 2))
+                if (nx, nz) != (x, z)
+            ]
+            if value < threshold:
+                continue
+            if neighbours and (
+                value <= max(neighbours)
+                or value < (sum(neighbours) / len(neighbours)) * local_prominence_ratio
+            ):
+                continue
+            hotspots.append(
+                {
+                    "x_m": float(samples[z * x_count + x]["x_m"]),
+                    "z_m": float(samples[z * x_count + x]["z_m"]),
+                    "vertical_lux": value,
+                    "global_peak_to_average": value / average_lux if average_lux > 0 else 0.0,
+                    "local_prominence": (
+                        value / (sum(neighbours) / len(neighbours))
+                        if neighbours and sum(neighbours) > 0
+                        else 0.0
+                    ),
+                }
+            )
+    return tuple(hotspots)
+
+
+
+def _photometry_summary(light: FacadeLuminaire) -> dict[str, object]:
+    photometry = light.photometry
+    mean_by_vertical = [
+        sum(row[index] for row in photometry.candela) / len(photometry.candela)
+        for index in range(len(photometry.vertical_angles_deg))
+    ]
+    peak = max(mean_by_vertical)
+    peak_index = mean_by_vertical.index(peak)
+    half_peak_angles = [
+        angle
+        for angle, intensity in zip(
+            photometry.vertical_angles_deg, mean_by_vertical, strict=True
+        )
+        if intensity >= peak * 0.5
+    ]
+    c0_index = next(
+        (
+            index
+            for index, angle in enumerate(photometry.horizontal_angles_deg)
+            if abs(angle) < 1e-6
+        ),
+        None,
+    )
+    c180_index = next(
+        (
+            index
+            for index, angle in enumerate(photometry.horizontal_angles_deg)
+            if abs(angle - 180.0) < 1e-6
+        ),
+        None,
+    )
+    asymmetry_ratio = None
+    if c0_index is not None and c180_index is not None:
+        c0_values = photometry.candela[c0_index]
+        c180_values = photometry.candela[c180_index]
+        c0_mean = sum(c0_values) / len(c0_values)
+        c180_mean = sum(c180_values) / len(c180_values)
+        if min(c0_mean, c180_mean) > 0:
+            asymmetry_ratio = max(c0_mean, c180_mean) / min(c0_mean, c180_mean)
+    return {
+        "photometric_type": photometry.photometric_type,
+        "peak_mean_candela": peak,
+        "peak_vertical_angle_deg": photometry.vertical_angles_deg[peak_index],
+        "vertical_half_peak_span_deg": (
+            max(half_peak_angles) - min(half_peak_angles) if half_peak_angles else 0.0
+        ),
+        "horizontal_c_plane_count": len(photometry.horizontal_angles_deg),
+        "horizontal_angular_coverage_deg": (
+            photometry.horizontal_angles_deg[-1] - photometry.horizontal_angles_deg[0]
+        ),
+        "c0_to_c180_asymmetry_ratio": asymmetry_ratio,
+    }
+
+
+
+def _mounting_summary(
+    facade: FacadeGeometry,
+    light: FacadeLuminaire,
+    normal: tuple[float, float, float],
+    horizontal: tuple[float, float, float],
+) -> dict[str, object]:
+    offset = (
+        light.x_m - facade.origin_x_m,
+        light.y_m - facade.origin_y_m,
+        light.z_m - facade.origin_z_m,
+    )
+    signed_setback = _dot(offset, normal)
+    aim = _unit(
+        (
+            light.aim_x_m - light.x_m,
+            light.aim_y_m - light.y_m,
+            light.aim_z_m - light.z_m,
+        )
+    )
+    toward_facade = tuple(-component for component in normal)
+    alignment = min(1.0, max(-1.0, _dot(aim, toward_facade)))
+    notes = {
+        "wall_washer": (
+            "Check measured vertical throw and C-plane asymmetry against "
+            "the vendor wall-wash report."
+        ),
+        "grazing": (
+            "Review the reported setback and aiming against the intended grazing detail; "
+            "surface texture and reflected luminance are not modelled."
+        ),
+        "floodlight": (
+            "Use the measured beam spread and aiming; spill outside the facade "
+            "grid is not modelled."
+        ),
+        "linear": (
+            "Use individual fixture coordinates; verify the reported spacing "
+            "against the actual linear run."
+        ),
+    }
+    return {
+        "setback_from_facade_m": abs(signed_setback),
+        "signed_setback_from_facade_m": signed_setback,
+        "setback_to_facade_height_ratio": (
+            abs(signed_setback) / facade.height_m if facade.height_m > 0 else None
+        ),
+        "mounting_height_above_facade_base_m": light.z_m - facade.origin_z_m,
+        "aim_target_local_x_m": (
+            (light.aim_x_m - facade.origin_x_m) * horizontal[0]
+            + (light.aim_y_m - facade.origin_y_m) * horizontal[1]
+        ),
+        "aim_target_z_m": light.aim_z_m - facade.origin_z_m,
+        "aim_deviation_from_facade_normal_deg": math.degrees(math.acos(alignment)),
+        "type_specific_review": notes[light.luminaire_type],
+    }
+
+
+def _type_distribution_analysis(
+    facade: FacadeGeometry,
+    lights: tuple[FacadeLuminaire, ...],
+    horizontal: tuple[float, float, float],
+    type_values: dict[str, list[float]],
+) -> tuple[dict[str, object], ...]:
+    grouped: dict[str, list[FacadeLuminaire]] = {}
+    for light in lights:
+        grouped.setdefault(light.luminaire_type, []).append(light)
+    reports: list[dict[str, object]] = []
+    for kind, fixtures in sorted(grouped.items()):
+        local_positions = sorted(
+            (light.x_m - facade.origin_x_m) * horizontal[0]
+            + (light.y_m - facade.origin_y_m) * horizontal[1]
+            for light in fixtures
+        )
+        spacings = [b - a for a, b in zip(local_positions, local_positions[1:], strict=False)]
+        mean_spacing = sum(spacings) / len(spacings) if spacings else None
+        spacing_cv = None
+        if spacings and mean_spacing and mean_spacing > 0:
+            variance = sum((value - mean_spacing) ** 2 for value in spacings) / len(spacings)
+            spacing_cv = math.sqrt(variance) / mean_spacing
+        values = type_values.get(kind, [])
+        average = sum(values) / len(values) if values else 0.0
+        minimum = min(values) if values else 0.0
+        maximum = max(values) if values else 0.0
+        reports.append(
+            {
+                "luminaire_type": kind,
+                "fixture_count": len(fixtures),
+                "average_contribution_lux": average,
+                "minimum_contribution_lux": minimum,
+                "maximum_contribution_lux": maximum,
+                "uniformity_u0": minimum / average if average > 0 else 0.0,
+                "distribution_source": "each_fixture_vendor_ies_photometry",
+                "mounting_positions_along_facade_m": [round(value, 4) for value in local_positions],
+                "mean_spacing_m": mean_spacing,
+                "spacing_coefficient_of_variation": spacing_cv,
+                "photometry_files": [light.photometry.source_file for light in fixtures],
+                "interpretation": (
+                    "Linear fixtures are evaluated at their supplied individual coordinates; "
+                    "quantity does not create an automatic row."
+                    if kind == "linear"
+                    else "The label describes design intent only; the actual beam distribution "
+                    "comes from the supplied IES file."
+                ),
+            }
+        )
+    return tuple(reports)
+
+
 def calculate_facade_grid(
     facade: FacadeGeometry,
     luminaires: Iterable[FacadeLuminaire],
     *,
     maintenance_factor: float = 1.0,
-    hotspot_threshold_ratio: float = 1.5,
+    hotspot_threshold_ratio: float = 1.8,
+    hotspot_local_prominence_ratio: float = 1.25,
 ) -> FacadeLightingResult:
     """Calculate direct vertical illuminance on a vertical facade grid.
 
@@ -215,14 +467,21 @@ def calculate_facade_grid(
         raise FacadeLightingError("maintenance_factor must be in (0, 1]")
     if not math.isfinite(hotspot_threshold_ratio) or hotspot_threshold_ratio < 1.0:
         raise FacadeLightingError("hotspot_threshold_ratio must be finite and >= 1.0")
+    if (
+        not math.isfinite(hotspot_local_prominence_ratio)
+        or hotspot_local_prominence_ratio <= 1.0
+    ):
+        raise FacadeLightingError("hotspot_local_prominence_ratio must be finite and > 1.0")
     if any(light.photometry.photometric_type != 1 for light in lights):
         raise FacadeLightingError("only Type-C IES photometry is supported")
 
     horizontal, normal = _facade_axes(facade.azimuth_deg)
     xs = _grid_axis(facade.width_m, facade.grid_spacing_m)
     zs = _grid_axis(facade.height_m, facade.grid_spacing_m)
-    samples: list[dict[str, float]] = []
+    samples: list[dict[str, object]] = []
+    rgb_samples: list[dict[str, object]] = []
     values: list[float] = []
+    type_values: dict[str, list[float]] = {}
     for z in zs:
         for x in xs:
             point = (
@@ -230,20 +489,51 @@ def calculate_facade_grid(
                 facade.origin_y_m + horizontal[1] * x,
                 facade.origin_z_m + z,
             )
-            lux = sum(_direct_vertical_lux(light, point, normal) for light in lights)
-            lux *= maintenance_factor
+            contributions = [
+                _direct_vertical_lux(light, point, normal) * maintenance_factor
+                for light in lights
+            ]
+            lux = sum(contributions)
             values.append(lux)
-            samples.append({"x_m": round(x, 4), "z_m": round(z, 4), "vertical_lux": lux})
+            point_type_values: dict[str, float] = {}
+            for light, contribution in zip(lights, contributions, strict=True):
+                point_type_values[light.luminaire_type] = (
+                    point_type_values.get(light.luminaire_type, 0.0) + contribution
+                )
+            for kind, contribution in point_type_values.items():
+                type_values.setdefault(kind, []).append(contribution)
+            sample = {"x_m": round(x, 4), "z_m": round(z, 4), "vertical_lux": lux}
+            samples.append(sample)
+            rgb_samples.append(
+                {
+                    "x_m": round(x, 4),
+                    "z_m": round(z, 4),
+                    "rgb_hex": _rgb_preview(contributions, lights, lux),
+                    "relative_brightness": min(1.0, lux / 500.0),
+                    "mode": "relative_additive_srgb_preview",
+                }
+            )
 
     average = sum(values) / len(values)
     minimum, maximum = min(values), max(values)
-    threshold = average * hotspot_threshold_ratio
-    hotspot_count = 0
-    flagged_samples: list[dict[str, float | bool]] = []
+    hotspots = detect_hotspots(
+        samples,
+        x_count=len(xs),
+        z_count=len(zs),
+        average_lux=average,
+        global_threshold_ratio=hotspot_threshold_ratio,
+        local_prominence_ratio=hotspot_local_prominence_ratio,
+    )
+    flagged_samples = []
+    hotspot_coordinates = {(item["x_m"], item["z_m"]) for item in hotspots}
     for sample in samples:
-        hotspot = sample["vertical_lux"] >= threshold and threshold > 0
-        hotspot_count += int(hotspot)
-        flagged_samples.append({**sample, "hotspot": hotspot})
+        flagged_samples.append(
+            {
+                **sample,
+                "hotspot": (sample["x_m"], sample["z_m"]) in hotspot_coordinates,
+            }
+        )
+    type_analysis = _type_distribution_analysis(facade, lights, horizontal, type_values)
     return FacadeLightingResult(
         engine="external-facade-vertical-v1",
         provenance="external-photometric-calculation",
@@ -255,16 +545,25 @@ def calculate_facade_grid(
         point_count=len(values),
         grid_spacing_m=facade.grid_spacing_m,
         hotspot_threshold_ratio=hotspot_threshold_ratio,
-        hotspot_count=hotspot_count,
+        hotspot_count=len(hotspots),
+        hotspot_points=hotspots,
         grid=tuple(flagged_samples),
+        rgb_preview_grid=tuple(rgb_samples),
+        type_analysis=type_analysis,
         luminaire_summary=tuple(
             {
                 "type": light.luminaire_type,
                 "product_id": light.product_id,
                 "photometry_file": light.photometry.source_file,
+                "photometry_summary": _photometry_summary(light),
+                "mounting_summary": _mounting_summary(facade, light, normal, horizontal),
                 "cct_k": light.cct_k,
                 "rgb_hex": light.rgb_hex,
-                "colour_mode": "metadata_only",
+                "colour_mode": (
+                    "relative_additive_srgb_preview"
+                    if all(item.rgb_hex for item in lights)
+                    else "metadata_only"
+                ),
             }
             for light in lights
         ),
@@ -274,11 +573,15 @@ def calculate_facade_grid(
             "Type-C IES only; LDT ingestion is not yet connected to this calculator.",
             "C-plane orientation is derived from the aim vector; confirm vendor C0 "
             "orientation before design sign-off.",
-            "CCT/RGB are metadata only; no spectral, colour-mixing or rendered "
-            "RGB simulation is performed.",
-            "Uniformity is min/average for the sampled grid; hotspot flags are a "
-            "configurable peak-to-average heuristic, not a glare, scalloping or "
-            "code-compliance assessment.",
+            "RGB grid is a relative lux-weighted sRGB preview, not spectral, "
+            "radiometric or colourimetric rendering; use measured channel SPDs for "
+            "DIALux multi-channel evaluation.",
+            "Hotspots are local maxima above global and local prominence thresholds; "
+            "they are screening flags, not a glare or code-compliance assessment.",
+            "Wall washer, grazing, floodlight and linear labels do not synthesize optics; "
+            "each distribution comes from the supplied vendor IES file.",
+            "Linear layout spacing is analysed from explicit fixture coordinates; "
+            "quantity does not generate extra fixture positions.",
             "External result only; not a native DIALux calculation.",
         )
     )
