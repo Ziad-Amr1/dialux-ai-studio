@@ -272,6 +272,20 @@ def build_registry() -> dict[str, ToolDefinition]:
             "Load user-supplied local LDT/IES photometry files",
         ),
         ToolDefinition(
+            "catalog_search_local",
+            "read",
+            "implemented",
+            _handle_catalog_search,
+            "Search and rank metadata from user-supplied local IES/LDT files (no web search)",
+        ),
+        ToolDefinition(
+            "design_calculate_facade",
+            "read",
+            "partial",
+            _handle_facade_calculation,
+            "Calculate direct vertical illuminance on a facade grid from Type-C IES photometry; external result only",
+        ),
+        ToolDefinition(
             "design_propose_layout",
             "read",
             "implemented",
