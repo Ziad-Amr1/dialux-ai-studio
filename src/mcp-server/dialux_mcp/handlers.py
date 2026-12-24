@@ -140,7 +140,10 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
                 )
             )
         result = calculate_facade_grid(
-            facade, fixtures, maintenance_factor=float(args.get("maintenance_factor", 1.0))
+            facade,
+            fixtures,
+            maintenance_factor=float(args.get("maintenance_factor", 1.0)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.5)),
         )
     except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("FACADE_CALCULATION_ERROR", str(exc))
