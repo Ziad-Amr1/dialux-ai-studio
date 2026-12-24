@@ -6,6 +6,7 @@
   Must be run inside the user's interactive desktop session (a service/agent desktop cannot
   see the window). Actions:
     status      read-only: process + main window + top-level tabs
+    version     read-only: executable file version and exact build match
     modes       read-only: list InteractionMode tabs
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
@@ -19,7 +20,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','modes','dump','select-mode','open-copy')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$ProcessName = 'DIALux_x64',
@@ -111,6 +112,29 @@ try {
   }
 
   $first = $procs[0]
+  if ($Action -eq 'version') {
+    $exePath = $first.Path
+    if (-not $exePath) {
+      try { $exePath = $first.MainModule.FileName } catch { $exePath = $null }
+    }
+    if (-not $exePath -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+      throw 'VERSION_UNAVAILABLE: could not resolve the running DIALux executable path'
+    }
+    $fileInfo = (Get-Item -LiteralPath $exePath).VersionInfo
+    $fileVersion = [string]$fileInfo.FileVersion
+    $expectedVersion = '5.14.1.2'
+    $result.executable = $exePath
+    $result.file_version = $fileVersion
+    $result.product_version = [string]$fileInfo.ProductVersion
+    $result.expected_version = $expectedVersion
+    $result.exact_build_match = ($fileVersion.Trim() -eq $expectedVersion)
+    $result.ui_map_verified = $false
+    $result.native_write_enabled = $false
+    $result.note = 'A matching file version is only a preflight; native write/calculation actions remain disabled until version-specific UI controls are verified.'
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 6 -Compress
+    exit 0
+  }
   $win = Get-MainWindow $first.Id
   $result.window = @{
     found = ($null -ne $win)
