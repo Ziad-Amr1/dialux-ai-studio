@@ -24,6 +24,7 @@ from .catalog_intelligence import search_local_catalog
 from .configuration import ConfigurationError, LuminaireConfiguration
 from .dialux_bridge import (
     DialuxBridgeError,
+    dump_dialux_ui,
     inspect_dialux_ui,
     launch_dialux,
     open_dialux_working_copy,
@@ -76,6 +77,7 @@ __all__ = [
     "open_dialux_working_copy",
     "select_dialux_mode",
     "inspect_dialux_ui",
+    "dump_dialux_ui",
     "search_local_catalog",
     "candela_at",
     "load_catalog",
