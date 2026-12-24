@@ -192,3 +192,27 @@ def test_ifc_material_mcp_tool_rejects_missing_path() -> None:
     result = dispatch("bim_inspect_ifc_materials", {})
     assert result["ok"] is False
     assert result["error"]["code"] == "INVALID_ARGUMENTS"
+
+
+def test_ifc2x3_material_relationship_indices_are_supported(tmp_path: Path) -> None:
+    path = tmp_path / "model-ifc2x3.ifc"
+    path.write_text(
+        """ISO-10303-21;
+HEADER;
+FILE_SCHEMA(('IFC2X3'));
+ENDSEC;
+DATA;
+#1=IFCWALL('wall-guid',$,'Timber wall',$,$,$,$,$,$);
+#2=IFCMATERIAL('Timber',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel',$,(#1),#2);
+ENDSEC;
+END-ISO-10303-21;
+""",
+        encoding="utf-8",
+    )
+
+    report = inspect_ifc_materials(path)
+
+    assert report["schema"] == "IFC2X3"
+    assert report["elements"][0]["material_names"] == ["Timber"]
+    assert report["elements"][0]["materials"][0]["suggested_profile"] == "wood_finish"
