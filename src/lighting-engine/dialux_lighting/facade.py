@@ -273,11 +273,66 @@ def detect_hotspots(
                     "vertical_lux": value,
                     "global_peak_to_average": value / average_lux if average_lux > 0 else 0.0,
                     "local_prominence": (
-                        value / (sum(neighbours) / len(neighbours)) if neighbours and sum(neighbours) > 0 else 0.0
+                        value / (sum(neighbours) / len(neighbours))
+                        if neighbours and sum(neighbours) > 0
+                        else 0.0
                     ),
                 }
             )
     return tuple(hotspots)
+
+
+
+def _photometry_summary(light: FacadeLuminaire) -> dict[str, object]:
+    photometry = light.photometry
+    mean_by_vertical = [
+        sum(row[index] for row in photometry.candela) / len(photometry.candela)
+        for index in range(len(photometry.vertical_angles_deg))
+    ]
+    peak = max(mean_by_vertical)
+    peak_index = mean_by_vertical.index(peak)
+    half_peak_angles = [
+        angle
+        for angle, intensity in zip(
+            photometry.vertical_angles_deg, mean_by_vertical, strict=True
+        )
+        if intensity >= peak * 0.5
+    ]
+    c0_index = next(
+        (index for index, angle in enumerate(photometry.horizontal_angles_deg) if abs(angle) < 1e-6),
+        None,
+    )
+    c180_index = next(
+        (
+            index
+            for index, angle in enumerate(photometry.horizontal_angles_deg)
+            if abs(angle - 180.0) < 1e-6
+        ),
+        None,
+    )
+    asymmetry_ratio = None
+    if c0_index is not None and c180_index is not None:
+        c0_mean = sum(row[0] for row in photometry.candela[c0_index]) / len(
+            photometry.candela[c0_index]
+        )
+        c180_mean = sum(row[0] for row in photometry.candela[c180_index]) / len(
+            photometry.candela[c180_index]
+        )
+        if min(c0_mean, c180_mean) > 0:
+            asymmetry_ratio = max(c0_mean, c180_mean) / min(c0_mean, c180_mean)
+    return {
+        "photometric_type": photometry.photometric_type,
+        "peak_mean_candela": peak,
+        "peak_vertical_angle_deg": photometry.vertical_angles_deg[peak_index],
+        "vertical_half_peak_span_deg": (
+            max(half_peak_angles) - min(half_peak_angles) if half_peak_angles else 0.0
+        ),
+        "horizontal_c_plane_count": len(photometry.horizontal_angles_deg),
+        "horizontal_angular_coverage_deg": (
+            photometry.horizontal_angles_deg[-1] - photometry.horizontal_angles_deg[0]
+        ),
+        "c0_to_c180_asymmetry_ratio": asymmetry_ratio,
+    }
 
 
 def _type_distribution_analysis(
@@ -441,6 +496,7 @@ def calculate_facade_grid(
                 "type": light.luminaire_type,
                 "product_id": light.product_id,
                 "photometry_file": light.photometry.source_file,
+                "photometry_summary": _photometry_summary(light),
                 "cct_k": light.cct_k,
                 "rgb_hex": light.rgb_hex,
                 "colour_mode": (
