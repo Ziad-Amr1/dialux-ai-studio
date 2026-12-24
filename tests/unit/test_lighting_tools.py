@@ -165,3 +165,11 @@ def test_facade_rgb_and_dialux_ui_tool_statuses_are_truthful():
     assert tools["dialux_select_mode"]["status"] == "partial"
     assert tools["dialux_ui_status"]["status"] == "partial"
     assert tools["dialux_run_calculation"]["status"] == "planned"
+
+
+def test_native_report_reader_is_registered_and_rejects_missing_pdf():
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_read_native_report"]["status"] == "implemented"
+    result = dispatch("dialux_read_native_report", {"pdf_path": "missing-dialux-report.pdf"})
+    assert result["ok"] is False
+    assert result["error"]["code"] == "DIALUX_REPORT_ERROR"
