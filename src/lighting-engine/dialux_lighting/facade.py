@@ -373,7 +373,8 @@ def _mounting_summary(
             "grid is not modelled."
         ),
         "linear": (
-            "Use individual fixture coordinates; verify the reported spacing against the actual linear run."
+            "Use individual fixture coordinates; verify the reported spacing "
+            "against the actual linear run."
         ),
     }
     return {
