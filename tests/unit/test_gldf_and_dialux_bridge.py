@@ -58,7 +58,10 @@ def test_build_rgb_gldf_contains_local_photometry_and_measured_spectra(tmp_path:
     with zipfile.ZipFile(output) as archive:
         assert "product.xml" in archive.namelist()
         root = ET.fromstring(archive.read("product.xml"))
-        assert len(root.findall("./GeneralDefinitions/LightSources/MultiChannelLightSource/Channels/Channel")) == 3
+        channels = root.findall(
+            "./GeneralDefinitions/LightSources/MultiChannelLightSource/Channels/Channel"
+        )
+        assert len(channels) == 3
         assert len(root.findall("./GeneralDefinitions/Spectrums/Spectrum")) == 3
         assert len(root.findall("./GeneralDefinitions/Photometries/Photometry")) == 3
 
