@@ -103,12 +103,22 @@ def test_gldf_rejects_non_monotonic_spectrum(tmp_path: Path) -> None:
 def test_dialux_handoff_validates_ifc_and_creates_manifest(tmp_path: Path) -> None:
     ifc = tmp_path / "model.ifc"
     ifc.write_text("ISO-10303-21;\nHEADER;\nENDSEC;\n", encoding="utf-8")
+    gldf = build_rgb_gldf(
+        tmp_path / "rgb.gldf",
+        manufacturer="Test manufacturer",
+        product_number="RGB-001",
+        product_name="RGB fixture",
+        channels=make_rgb_inputs(tmp_path),
+        rated_input_power_w=30,
+    )
     manifest_path = tmp_path / "handoff.json"
     result = prepare_dialux_import_handoff(
         ifc_path=str(ifc),
+        gldf_paths=(str(gldf),),
         output_manifest_path=str(manifest_path),
     )
     assert result["status"] == "ready_for_manual_dialux_import"
+    assert len(result["gldf_packages"]) == 1
     assert result["execution_mode"] == "supported_file_exchange_with_human_handoff"
     saved = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert saved["not_automated"]
