@@ -1,4 +1,4 @@
-# Tooling configuration only; no model/provider runtime dependencies are declared.
+# No model/provider runtime dependencies; defusedxml hardens GLDF XML parsing.
 [project]
 name = "dialux-ai-studio"
 version = "0.0.0"
