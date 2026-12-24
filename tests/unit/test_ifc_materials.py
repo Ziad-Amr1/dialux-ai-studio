@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from dialux_mcp import dispatch, list_tools
 from ifc_materials import (
     IfcMaterialError,
     inspect_ifc_materials,
@@ -162,3 +163,32 @@ def test_invalid_user_override_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(IfcMaterialError, match="between 0 and 1"):
         propose_material_plan(path, overrides={"Unknown": 72})
+
+
+def test_ifc_material_mcp_tools_are_registered_and_read_only(tmp_path: Path) -> None:
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["bim_inspect_ifc_materials"]["status"] == "implemented"
+    assert tools["bim_propose_material_plan"]["status"] == "implemented"
+
+    path = write_ifc(
+        tmp_path,
+        """
+#1=IFCWALL('wall-guid',$,'Wall',$,$,$,$,$,.NOTDEFINED.);
+#2=IFCMATERIAL('White plaster',$,$);
+#3=IFCRELASSOCIATESMATERIAL('rel-material',$,'',$,(#1),#2);
+""",
+    )
+    inspect_result = dispatch("bim_inspect_ifc_materials", {"ifc_path": str(path)})
+    assert inspect_result["ok"] is True
+    assert inspect_result["provenance"] == "read-only-ifc-step-inspection"
+
+    plan_result = dispatch("bim_propose_material_plan", {"ifc_path": str(path)})
+    assert plan_result["ok"] is True
+    assert plan_result["provenance"] == "approval-gated-material-plan"
+    assert plan_result["data"]["execution"]["dialux_modified"] is False
+
+
+def test_ifc_material_mcp_tool_rejects_missing_path() -> None:
+    result = dispatch("bim_inspect_ifc_materials", {})
+    assert result["ok"] is False
+    assert result["error"]["code"] == "INVALID_ARGUMENTS"
