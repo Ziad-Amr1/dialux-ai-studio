@@ -255,18 +255,23 @@ def calculate_facade_grid(
             for light in lights
         ),
         warnings=(
-            (\n            "Direct light only: interreflection, facade reflectance, glazing, "
+            (
+            "Direct light only: interreflection, facade reflectance, glazing, "
             "obstructions and spill are omitted."
         ),
-            (\n            "Type-C IES only; LDT ingestion is not yet connected to this calculator."
+            (
+            "Type-C IES only; LDT ingestion is not yet connected to this calculator."
         ),
-            (\n            "C-plane orientation is derived from the aim vector; confirm vendor C0 "
+            (
+            "C-plane orientation is derived from the aim vector; confirm vendor C0 "
             "orientation before design sign-off."
         ),
-            (\n            "CCT/RGB are metadata only; no spectral, colour-mixing or rendered "
+            (
+            "CCT/RGB are metadata only; no spectral, colour-mixing or rendered "
             "RGB simulation is performed."
         ),
-            (\n            "Uniformity is min/average for the sampled grid; hotspot flags are a "
+            (
+            "Uniformity is min/average for the sampled grid; hotspot flags are a "
             "configurable peak-to-average heuristic, not a glare, scalloping or "
             "code-compliance assessment."
         ),
