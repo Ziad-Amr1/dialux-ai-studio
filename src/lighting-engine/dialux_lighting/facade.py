@@ -284,6 +284,7 @@ def _type_distribution_analysis(
     facade: FacadeGeometry,
     lights: tuple[FacadeLuminaire, ...],
     horizontal: tuple[float, float, float],
+    type_values: dict[str, list[float]],
 ) -> tuple[dict[str, object], ...]:
     grouped: dict[str, list[FacadeLuminaire]] = {}
     for light in lights:
@@ -301,10 +302,18 @@ def _type_distribution_analysis(
         if spacings and mean_spacing and mean_spacing > 0:
             variance = sum((value - mean_spacing) ** 2 for value in spacings) / len(spacings)
             spacing_cv = math.sqrt(variance) / mean_spacing
+        values = type_values.get(kind, [])
+        average = sum(values) / len(values) if values else 0.0
+        minimum = min(values) if values else 0.0
+        maximum = max(values) if values else 0.0
         reports.append(
             {
                 "luminaire_type": kind,
                 "fixture_count": len(fixtures),
+                "average_contribution_lux": average,
+                "minimum_contribution_lux": minimum,
+                "maximum_contribution_lux": maximum,
+                "uniformity_u0": minimum / average if average > 0 else 0.0,
                 "distribution_source": "each_fixture_vendor_ies_photometry",
                 "mounting_positions_along_facade_m": [round(value, 4) for value in local_positions],
                 "mean_spacing_m": mean_spacing,
@@ -405,7 +414,7 @@ def calculate_facade_grid(
                 "hotspot": (sample["x_m"], sample["z_m"]) in hotspot_coordinates,
             }
         )
-    type_analysis = _type_distribution_analysis(facade, lights, horizontal)
+    type_analysis = _type_distribution_analysis(facade, lights, horizontal, type_values)
     return FacadeLightingResult(
         engine="external-facade-vertical-v1",
         provenance="external-photometric-calculation",
