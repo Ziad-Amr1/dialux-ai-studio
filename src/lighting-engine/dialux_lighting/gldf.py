@@ -12,6 +12,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
 from defusedxml import ElementTree as ET
 
 from .catalog import CatalogError, parse_photometry
