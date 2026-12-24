@@ -31,6 +31,10 @@ python scripts/dialux_ai.py call design_propose_layout --arguments-file args.jso
 python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
 # MCP: bim_inspect_ifc_materials / bim_propose_material_plan inspect IFC materials
 # MCP: dialux_evo_version checks the running DIALux build (read-only)
+# Inspect IFC materials and current explicit reflectance values (read-only)
+python scripts/dialux_ai.py call bim_inspect_ifc_materials --arguments '{\"ifc_path\": \"C:/projects/model.ifc\"}'
+# Produce an approval-only material/reflectance proposal (no changes are applied)
+python scripts/dialux_ai.py call bim_propose_material_plan --arguments-file materials-review.json
 ```
 
 Lighting-engine scope: local photometry catalog, tagged requirements, interior/exterior
