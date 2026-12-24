@@ -301,7 +301,9 @@ def _read_entities(path: str | Path) -> tuple[dict[int, _Entity], str | None]:
     try:
         text = source.read_text(encoding="utf-8-sig", errors="strict")
     except UnicodeDecodeError as exc:
-        raise IfcMaterialError("IFC text is not valid UTF-8; export IFC using UTF-8 encoding") from exc
+        raise IfcMaterialError(
+            "IFC text is not valid UTF-8; export IFC using UTF-8 encoding"
+        ) from exc
     if "ISO-10303-21" not in text[:8192]:
         raise IfcMaterialError("IFC file is missing the ISO-10303-21 STEP header")
     entities: dict[int, _Entity] = {}
@@ -399,9 +401,18 @@ def inspect_ifc_materials(ifc_path: str | Path) -> dict[str, Any]:
         "elements": objects,
         "provenance": "read-only-ifc-step-inspection",
         "limitations": [
-            "IFC STEP relationships and common IfcMaterial, layer, constituent and profile assignments are inspected; unsupported vendor extensions may be omitted.",
-            "Reflectance is extracted only from explicit IFC single-value properties with a reflectance-like name.",
-            "Material-name classification is heuristic and does not identify actual measured optical properties.",
+            (
+                "IFC STEP relationships and common IfcMaterial, layer, constituent and profile "
+                "assignments are inspected; unsupported vendor extensions may be omitted."
+            ),
+            (
+                "Reflectance is extracted only from explicit IFC single-value properties "
+                "with a reflectance-like name."
+            ),
+            (
+                "Material-name classification is heuristic and does not identify actual "
+                "measured optical properties."
+            ),
             "No IFC data is changed and no material is applied to DIALux.",
         ],
     }
@@ -451,7 +462,10 @@ def propose_material_plan(
                 action = "review_suggested_value"
                 proposed_value = float(material["suggestion"]["default"])
                 source = "heuristic_material_name_profile"
-                reason = "A preliminary value was suggested from the material name; confirm the actual finish."
+                reason = (
+                    "A preliminary value was suggested from the material name; "
+                    "confirm the actual finish."
+                )
             else:
                 action = "manual_review_required"
                 proposed_value = None
