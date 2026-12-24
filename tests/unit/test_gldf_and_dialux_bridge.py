@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
-from defusedxml import ElementTree as ET
+
 import pytest
+from defusedxml import ElementTree as ET
 
 from dialux_lighting.dialux_bridge import (
     DialuxBridgeError,
