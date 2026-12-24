@@ -9,8 +9,10 @@ from .capability_router import (
     build_handoff,
 )
 from .efficiency import TaskCheckpoint, compact_context, serialize_compact_context
+from .session import AgentWorkflowSession
 
 __all__ = [
+    "AgentWorkflowSession",
     "Capability",
     "HumanAction",
     "Route",
