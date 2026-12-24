@@ -39,7 +39,6 @@ from dialux_lighting import (
     select_dialux_mode,
     validate_gldf_package,
 )
-
 from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
