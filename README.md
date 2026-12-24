@@ -2,8 +2,9 @@
 
 AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha, documentation & feasibility phase.*
 
-> **Honest status:** nothing in this repository automates DIALux yet. No capability is verified at runtime.
-> See [`docs/TECHNICAL_FEASIBILITY_AUDIT.md`](docs/TECHNICAL_FEASIBILITY_AUDIT.md) for what is known.
+> **Honest status:** the local UI bridge can open a hash-verified working copy and select allow-listed views.
+> It does not yet place luminaires or trigger native calculations. Native reports can be read back from PDF.
+> Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md).
 
 ## Target
 Python MCP server + C#/.NET 8 DIALux bridge + DIALux evo, with geometry, lighting, QA and evidence engines.
@@ -31,9 +32,12 @@ python scripts/dialux_ai.py call design_propose_layout --arguments-file args.jso
 python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
 ```
 
-Lighting-engine scope: local photometry catalog, tagged requirements, and interior/exterior
-placement **proposals** only (`external-proposal`). DIALux writes and catalog downloads are
-gated/out of scope (ADR-0002/0003); results are never presented as native DIALux calculations.
+Lighting-engine scope: local photometry catalog, tagged requirements, interior/exterior
+placement **proposals**, and an external facade vertical-illuminance engine. RGB GLDF packages
+require measured channel photometries and SPDs. The supported DIALux handoff uses IFC/GLDF
+file exchange plus guarded local UI actions; calculation execution remains manual and native
+DIALux report PDFs are read back with provenance. Results are never mislabelled as native
+DIALux calculations.
 
 ## Reproduce the environment audit (read-only)
 ```powershell
