@@ -10,6 +10,7 @@ from dialux_lighting.facade import (
     FacadeLightingError,
     FacadeLuminaire,
     calculate_facade_grid,
+    detect_hotspots,
 )
 
 
@@ -121,3 +122,50 @@ def test_local_catalog_search_filters_and_ranks_known_metadata() -> None:
     assert result["count"] == 2
     assert result["results"][0]["name"] == "B"
     assert result["results"][0]["efficacy_lm_w"] == pytest.approx(125.0)
+
+
+def test_hotspot_detection_requires_global_and_local_prominence() -> None:
+    samples = [
+        {"x_m": float(x), "z_m": float(z), "vertical_lux": 100.0 if (x, z) == (1, 1) else 10.0}
+        for z in range(3)
+        for x in range(3)
+    ]
+    hotspots = detect_hotspots(
+        samples,
+        x_count=3,
+        z_count=3,
+        average_lux=20.0,
+        global_threshold_ratio=1.8,
+        local_prominence_ratio=1.25,
+    )
+    assert len(hotspots) == 1
+    assert hotspots[0]["x_m"] == 1.0
+    assert hotspots[0]["z_m"] == 1.0
+    assert hotspots[0]["local_prominence"] == pytest.approx(10.0)
+
+
+def test_rgb_preview_is_returned_only_when_every_fixture_has_rgb() -> None:
+    facade = FacadeGeometry(width_m=1, height_m=1, grid_spacing_m=1)
+    red = calculate_facade_grid(facade, [fixture(rgb_hex="#FF0000")])
+    assert red.rgb_preview_grid[0]["rgb_hex"] is not None
+    assert red.luminaire_summary[0]["colour_mode"] == "relative_additive_srgb_preview"
+
+    no_colour = calculate_facade_grid(facade, [fixture()])
+    assert no_colour.rgb_preview_grid[0]["rgb_hex"] is None
+    assert no_colour.luminaire_summary[0]["colour_mode"] == "metadata_only"
+
+
+def test_luminaire_type_analysis_uses_real_fixture_positions() -> None:
+    result = calculate_facade_grid(
+        FacadeGeometry(width_m=3, height_m=1, grid_spacing_m=1),
+        [
+            fixture(x_m=2.0, luminaire_type="linear"),
+            fixture(x_m=2.0, y_m=0.5, luminaire_type="linear"),
+        ],
+    )
+    analysis = result.type_analysis[0]
+    assert analysis["luminaire_type"] == "linear"
+    assert analysis["fixture_count"] == 2
+    assert analysis["distribution_source"] == "each_fixture_vendor_ies_photometry"
+    assert analysis["mounting_positions_along_facade_m"] == [0.0, 0.5]
+    assert analysis["mean_spacing_m"] == pytest.approx(0.5)
