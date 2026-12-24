@@ -8,6 +8,9 @@ Subcommands
   deck      render an HTML presentation from report JSON (+ images)
   capture   full pipeline: .evo + report PDF -> data.json + deck.html + manifest.json
   detect    detect local DIALux installation/process (read-only)
+  catalog   load user-supplied local LDT/IES photometry files (no downloads)
+  propose   create an interior/exterior luminaire placement proposal (no DIALux writes)
+  call      dispatch a registered MCP-style tool by name (JSON arguments)
   ui        run an allow-listed UI Automation action against a running DIALux
   doctor    report environment / dependency readiness
   tools     list available CLI/MCP tool capabilities
@@ -32,6 +35,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src" / "project-engine"))
 sys.path.insert(0, str(ROOT / "src" / "reporting"))
 sys.path.insert(0, str(ROOT / "src" / "dialux-bridge"))
+sys.path.insert(0, str(ROOT / "src" / "lighting-engine"))
+sys.path.insert(0, str(ROOT / "src" / "mcp-server"))
 
 TOOL = "dialux-ai"
 TOOL_VERSION = "0.1.0"
@@ -256,6 +261,27 @@ def _tool_catalog() -> list[dict]:
             "notes": "Container-level EVO inspection + native PDF report parse",
         },
         {
+            "name": "catalog_load_local",
+            "type": "read",
+            "status": "implemented",
+            "command": "catalog <path>",
+            "notes": "Loads user-supplied local LDT/IES photometry; no downloads or redistribution",
+        },
+        {
+            "name": "design_propose_layout",
+            "type": "read",
+            "status": "implemented",
+            "command": "propose <width> <length>",
+            "notes": "Interior/exterior placement proposal (external-proposal, no DIALux writes)",
+        },
+        {
+            "name": "design_parse_requirements",
+            "type": "read",
+            "status": "implemented",
+            "command": "call design_parse_requirements",
+            "notes": "Validates tagged {normative|project-target|advisory} requirements",
+        },
+        {
             "name": "dialux_get_audit_log",
             "type": "read",
             "status": "planned",
@@ -432,6 +458,58 @@ def cmd_tools(args) -> int:
     return 0
 
 
+def cmd_catalog(args) -> int:
+    from dialux_lighting import CatalogError, load_catalog
+
+    try:
+        catalog = load_catalog(args.path, max_files=args.max_files)
+    except (CatalogError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    _write_json(catalog.to_dict(), args.out)
+    return 0
+
+
+def cmd_propose(args) -> int:
+    from dialux_lighting import Area, LayoutError, propose_layout
+
+    try:
+        area = Area(
+            width_m=args.width,
+            length_m=args.length,
+            name=args.name,
+            surface=args.surface,
+        )
+        proposal = propose_layout(
+            area,
+            strategy=args.strategy,
+            spacing_m=args.spacing,
+            mounting_height_m=args.height,
+            margin_m=args.margin,
+        )
+    except (LayoutError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    _write_json(proposal.to_dict(), args.out)
+    return 0
+
+
+def cmd_call(args) -> int:
+    from dialux_mcp import dispatch
+
+    raw = args.arguments
+    if args.arguments_file:
+        raw = Path(args.arguments_file).read_text(encoding="utf-8-sig")
+    try:
+        arguments = json.loads(raw) if raw else {}
+    except json.JSONDecodeError as exc:
+        print(f"error: invalid JSON arguments: {exc}", file=sys.stderr)
+        return 2
+    result = dispatch(args.name, arguments)
+    _write_json(result, args.out)
+    return 0 if result.get("ok") else 1
+
+
 def cmd_status(args) -> int:
     from dialux_uia import UiaError, run_action
 
@@ -531,6 +609,31 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("doctor", help="environment readiness")
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("catalog", help="load user-supplied local LDT/IES photometry files")
+    p.add_argument("path")
+    p.add_argument("--max-files", type=int, default=500)
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_catalog)
+
+    p = sub.add_parser("propose", help="create an interior/exterior luminaire placement proposal")
+    p.add_argument("width", type=float)
+    p.add_argument("length", type=float)
+    p.add_argument("--name", default="Area")
+    p.add_argument("--surface", choices=["interior", "exterior"], default="interior")
+    p.add_argument("--strategy", choices=["grid", "perimeter", "exterior_street"], default="grid")
+    p.add_argument("--spacing", type=float, default=3.0)
+    p.add_argument("--height", type=float, default=3.0)
+    p.add_argument("--margin", type=float, default=None)
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_propose)
+
+    p = sub.add_parser("call", help="dispatch a registered MCP-style tool by name")
+    p.add_argument("name")
+    p.add_argument("--arguments", help="JSON object of tool arguments")
+    p.add_argument("--arguments-file", help="path to a JSON file of tool arguments")
+    p.add_argument("-o", "--out")
+    p.set_defaults(func=cmd_call)
 
     p = sub.add_parser("tools", help="list available CLI/MCP tool capabilities")
     p.add_argument("-o", "--out")

@@ -25,8 +25,15 @@ python scripts/dialux_ai.py inspect project.evo     # .evo container inventory (
 python scripts/dialux_ai.py report light.pdf        # parse native DIALux PDF report
 python scripts/dialux_ai.py summary project.evo light.pdf
 python scripts/dialux_ai.py capture project.evo light.pdf -o artifacts/run1
+python scripts/dialux_ai.py catalog ./my_photometry # load local .ldt/.ies (no downloads)
+python scripts/dialux_ai.py propose 10 8 --surface exterior --strategy exterior_street
+python scripts/dialux_ai.py call design_propose_layout --arguments-file args.json
 python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
 ```
+
+Lighting-engine scope: local photometry catalog, tagged requirements, and interior/exterior
+placement **proposals** only (`external-proposal`). DIALux writes and catalog downloads are
+gated/out of scope (ADR-0002/0003); results are never presented as native DIALux calculations.
 
 ## Reproduce the environment audit (read-only)
 ```powershell

@@ -1,5 +1,6 @@
 # Tooling configuration only. No runtime dependencies are declared yet;
 # the MCP SDK dependency is added in Phase 3 (see docs/IMPLEMENTATION_ROADMAP.md).
+# Local-only engines (no DIALux binaries, no network catalog access).
 [project]
 name = "dialux-ai-studio"
 version = "0.0.0"
@@ -20,7 +21,7 @@ src = ["src/mcp-server", "src/project-engine", "src/geometry-engine", "src/light
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting"]
+known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting", "dialux_lighting", "dialux_mcp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
@@ -28,7 +29,7 @@ known-first-party = ["dialux_project", "dialux_probe", "dialux_uia", "dialux_rep
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src/project-engine", "src/dialux-bridge", "src/reporting"]
+pythonpath = ["src/project-engine", "src/dialux-bridge", "src/reporting", "src/lighting-engine", "src/mcp-server"]
 markers = [
   "integration: needs a local DIALux installation",
   "compatibility: version-matrix checks",
