@@ -301,11 +301,19 @@ def validate_gldf_package(path: str | Path) -> dict[str, object]:
                     or spectrum_ref is None
                     or spectrum_ref.attrib.get("spectrumId") not in spectrum_ids
                 ):
-                    raise GldfError("RGB channel contains an unresolved photometry or spectrum reference")
-            for node in root.findall("./GeneralDefinitions/Photometries/Photometry/PhotometryFileReference"):
+                    raise GldfError(
+                        "RGB channel contains an unresolved photometry or spectrum reference"
+                    )
+            photometry_file_refs = root.findall(
+                "./GeneralDefinitions/Photometries/Photometry/PhotometryFileReference"
+            )
+            for node in photometry_file_refs:
                 if node.attrib.get("fileId") not in file_ids:
                     raise GldfError("photometry references a missing GLDF File id")
-            for node in root.findall("./GeneralDefinitions/Spectrums/Spectrum/SpectrumFileReference"):
+            spectrum_file_refs = root.findall(
+                "./GeneralDefinitions/Spectrums/Spectrum/SpectrumFileReference"
+            )
+            for node in spectrum_file_refs:
                 if node.attrib.get("fileId") not in file_ids:
                     raise GldfError("spectrum references a missing GLDF File id")
             if channel_types != set(CHANNELS):
