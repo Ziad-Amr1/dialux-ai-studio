@@ -139,3 +139,29 @@ def test_dialux_launch_requires_explicit_confirmation():
     assert result["ok"] is False
     assert result["error"]["code"] == "DIALUX_LAUNCH_ERROR"
     assert "user_confirmed=true" in result["error"]["message"]
+
+
+def test_dialux_ui_actions_require_confirmation_before_touching_desktop():
+    open_result = dispatch(
+        "dialux_open_working_copy",
+        {"project_path": "C:/projects/test.evo", "user_confirmed": False},
+    )
+    assert open_result["ok"] is False
+    assert open_result["error"]["code"] == "DIALUX_OPEN_COPY_ERROR"
+
+    mode_result = dispatch(
+        "dialux_select_mode",
+        {"mode": "LightingDesignMode", "user_confirmed": False},
+    )
+    assert mode_result["ok"] is False
+    assert mode_result["error"]["code"] == "DIALUX_UI_ACTION_ERROR"
+
+
+def test_facade_rgb_and_dialux_ui_tool_statuses_are_truthful():
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["facade_build_rgb_gldf"]["status"] == "implemented"
+    assert tools["dialux_prepare_import_handoff"]["status"] == "implemented"
+    assert tools["dialux_open_working_copy"]["status"] == "partial"
+    assert tools["dialux_select_mode"]["status"] == "partial"
+    assert tools["dialux_ui_status"]["status"] == "partial"
+    assert tools["dialux_run_calculation"]["status"] == "planned"
