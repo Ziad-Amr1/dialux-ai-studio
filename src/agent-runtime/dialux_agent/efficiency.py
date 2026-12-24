@@ -7,9 +7,10 @@ Callers remain responsible for measuring tokens with their model's tokenizer.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Iterable
+from datetime import UTC, datetime
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class TaskCheckpoint:
     next_action: str | None = None
     user_action_required: str | None = None
     updated_at: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+        default_factory=lambda: datetime.now(UTC).isoformat()
     )
 
     def to_dict(self) -> dict[str, Any]:
@@ -65,10 +66,12 @@ def compact_context(
                 "next_action", "user_action_required",
             ],
             "discard": [
-                "repeated tool output", "verbose logs", "superseded intermediate reasoning",
+                "repeated tool output",\n                "verbose logs",\n                "superseded intermediate reasoning",
                 "duplicate file contents",
             ],
-            "warning": "Do not remove safety rules, approval requirements, provenance or unresolved blockers.",
+            "warning": (\n                    "Do not remove safety rules, approval requirements, provenance "
+                    "or unresolved blockers."
+                ),
         },
     }
     return payload
