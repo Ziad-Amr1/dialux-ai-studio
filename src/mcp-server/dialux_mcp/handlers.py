@@ -11,23 +11,23 @@ from typing import Any
 
 from dialux_lighting import (
     Area,
-    FacadeGeometry,
-    FacadeLuminaire,
-    FacadeLightingError,
-    calculate_facade_grid,
-    search_local_catalog,
     CalculationError,
     CatalogError,
     ConfigurationError,
+    FacadeGeometry,
+    FacadeLightingError,
+    FacadeLuminaire,
     LayoutError,
     LuminaireConfiguration,
     LuminaireInstance,
     RequirementError,
+    calculate_facade_grid,
     calculate_horizontal_grid,
     load_catalog,
     load_ies_photometry,
     parse_requirements,
     propose_layout,
+    search_local_catalog,
 )
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
@@ -284,7 +284,9 @@ def build_registry() -> dict[str, ToolDefinition]:
             "read",
             "partial",
             _handle_facade_calculation,
-            "Calculate direct vertical illuminance on a facade grid from Type-C IES photometry; external result only",
+            (\n                "Calculate direct vertical illuminance on a facade grid from Type-C "
+                "IES photometry; external result only"
+            ),
         ),
         ToolDefinition(
             "design_propose_layout",
