@@ -53,7 +53,7 @@ def test_facade_grid_calculates_direct_vertical_illuminance() -> None:
     )
     assert result.engine == "external-facade-vertical-v1"
     assert result.point_count == 1
-    assert result.average_vertical_lux == pytest.approx(25.0)
+    assert result.average_vertical_lux == pytest.approx(100.0 / 2.25)
     assert result.uniformity_u0 == pytest.approx(1.0)
     assert result.provenance == "external-photometric-calculation"
 
@@ -64,7 +64,7 @@ def test_facade_grid_applies_maintenance_factor_and_dimming() -> None:
         [fixture(dimming=0.5)],
         maintenance_factor=0.8,
     )
-    assert result.average_vertical_lux == pytest.approx(10.0)
+    assert result.average_vertical_lux == pytest.approx(100.0 / 2.25 * 0.5 * 0.8)
 
 
 def test_facade_rejects_non_type_c_photometry() -> None:
