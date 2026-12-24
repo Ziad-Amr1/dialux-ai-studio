@@ -28,7 +28,8 @@ def search_local_catalog(
     results: list[Luminaire] = []
     for item in catalog.luminaires:
         searchable = " ".join(
-            value or ""\n            for value in (item.name, item.manufacturer, item.article_no, item.source_file)
+            value or ""
+            for value in (item.name, item.manufacturer, item.article_no, item.source_file)
         ).casefold()
         if needle and needle not in searchable:
             continue
@@ -78,13 +79,16 @@ def search_local_catalog(
         "results": records,
         "provenance": catalog.provenance,
         "limitations": [
-            (\n                "Search is limited to files already supplied by the user; "
+            (
+                "Search is limited to files already supplied by the user; "
                 "no manufacturer websites are queried."
             ),
-            (\n                "Missing metadata is not inferred. Efficacy is shown only when "
+            (
+                "Missing metadata is not inferred. Efficacy is shown only when "
                 "flux and power are both present."
             ),
-            (\n                "LDT is currently indexed as catalog metadata; the facade calculation "
+            (
+                "LDT is currently indexed as catalog metadata; the facade calculation "
                 "engine currently consumes IES only."
             ),
         ],
