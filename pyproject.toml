@@ -27,7 +27,7 @@ known-first-party = ["dialux_agent", "dialux_project", "dialux_probe", "dialux_u
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src/agent-runtime", "src/project-engine", "src/dialux-bridge", "src/reporting", "src/lighting-engine", "src/mcp-server"]
+pythonpath = ["src/agent-runtime", "src/project-engine", "src/dialux-bridge", "src/geometry-engine", "src/reporting", "src/lighting-engine", "src/mcp-server"]
 markers = [
   "integration: needs a local DIALux installation",
   "compatibility: version-matrix checks",
