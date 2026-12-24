@@ -164,6 +164,7 @@ def test_facade_rgb_and_dialux_ui_tool_statuses_are_truthful():
     assert tools["dialux_open_working_copy"]["status"] == "partial"
     assert tools["dialux_select_mode"]["status"] == "partial"
     assert tools["dialux_ui_status"]["status"] == "partial"
+    assert tools["dialux_ui_dump"]["status"] == "partial"
     assert tools["dialux_run_calculation"]["status"] == "planned"
 
 
