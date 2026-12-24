@@ -17,7 +17,6 @@ from defusedxml import ElementTree as ET
 
 from .catalog import CatalogError, parse_photometry
 
-
 GLDF_SCHEMA = "https://gldf.io/xsd/gldf/1.0.0-rc.3/gldf.xsd"
 CHANNELS = ("Red", "Green", "Blue")
 
