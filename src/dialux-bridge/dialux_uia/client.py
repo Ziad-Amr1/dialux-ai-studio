@@ -18,7 +18,7 @@ import subprocess  # noqa: S404 - fixed argv, no shell
 import sys
 from pathlib import Path
 
-ALLOWED_ACTIONS = frozenset({"status", "modes", "dump", "select-mode", "open-copy"})
+ALLOWED_ACTIONS = frozenset({"status", "version", "modes", "dump", "select-mode", "open-copy"})
 DIALUX_MODES = (
     "ProjectInfoMode",
     "BuildingConstructionMode",
@@ -141,3 +141,8 @@ def dump(**kwargs) -> dict:
 
 def open_copy(evo: str | Path, **kwargs) -> dict:
     return run_action("open-copy", evo=evo, **kwargs)
+
+
+def version(**kwargs) -> dict:
+    """Read the running DIALux executable file version without changing the UI."""
+    return run_action("version", **kwargs)

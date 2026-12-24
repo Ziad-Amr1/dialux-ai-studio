@@ -179,6 +179,34 @@ def inspect_dialux_ui() -> dict[str, Any]:
         raise DialuxBridgeError(str(exc)) from exc
 
 
+def inspect_dialux_version() -> dict[str, Any]:
+    """Read the running DIALux file version and keep native writes disabled."""
+    try:
+        from dialux_uia import UiaError, version
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = version()
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux version probe did not complete"))
+        )
+    return {
+        "status": "version_detected",
+        "file_version": result.get("file_version"),
+        "product_version": result.get("product_version"),
+        "executable": result.get("executable"),
+        "expected_version": result.get("expected_version", "5.14.1.2"),
+        "exact_build_match": bool(result.get("exact_build_match")),
+        "ui_map_verified": False,
+        "native_write_enabled": False,
+        "calculation_enabled": False,
+        "note": result.get("note"),
+    }
+
+
 def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
     """Read a bounded UIA control tree to discover version-specific control identifiers."""
     if not 1 <= depth <= 10:

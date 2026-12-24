@@ -24,7 +24,8 @@ def fake_env(monkeypatch):
     def fake_run(argv, **kwargs):
         calls["argv"] = argv
         calls["kwargs"] = kwargs
-        return FakeCompleted(stdout='{"ok": true, "action": "status"}')
+        action = argv[argv.index("-Action") + 1]
+        return FakeCompleted(stdout=f'{{"ok": true, "action": "{action}"}}')
 
     monkeypatch.setattr(client.subprocess, "run", fake_run)
     return calls
@@ -36,6 +37,14 @@ def test_status_builds_fixed_argv(fake_env):
     argv = fake_env["argv"]
     assert argv[argv.index("-Action") + 1] == "status"
     assert argv[0] == "pwsh.exe"
+    assert not fake_env["kwargs"].get("shell", False)
+
+
+def test_version_probe_is_allow_listed_and_read_only(fake_env):
+    result = client.version()
+    assert result == {"ok": True, "action": "version"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "version"
     assert not fake_env["kwargs"].get("shell", False)
 
 

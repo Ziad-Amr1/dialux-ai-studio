@@ -29,6 +29,7 @@ from dialux_lighting import (
     calculate_horizontal_grid,
     dump_dialux_ui,
     inspect_dialux_ui,
+    inspect_dialux_version,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
@@ -41,6 +42,7 @@ from dialux_lighting import (
     validate_gldf_package,
 )
 from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
+from ifc_materials import IfcMaterialError, inspect_ifc_materials, propose_material_plan
 
 UNSUPPORTED_ERROR = "CAPABILITY_UNSUPPORTED"
 WRITE_TOOLS = frozenset(
@@ -246,6 +248,14 @@ def _handle_select_dialux_mode(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "local-user-session-ui-automation")
 
 
+def _handle_dialux_version(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_version()
+    except (DialuxBridgeError, OSError) as exc:
+        return _err("DIALUX_VERSION_ERROR", str(exc))
+    return _ok(result, "local-running-executable-version")
+
+
 def _handle_dialux_ui_status(args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = inspect_dialux_ui()
@@ -372,6 +382,32 @@ def _handle_external_calculation(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result.to_dict(), "external-photometric-calculation")
 
 
+def _handle_inspect_ifc_materials(args: dict[str, Any]) -> dict[str, Any]:
+    if not args.get("ifc_path"):
+        return _err("INVALID_ARGUMENTS", "ifc_path is required")
+    try:
+        result = inspect_ifc_materials(str(args["ifc_path"]))
+    except (IfcMaterialError, OSError, TypeError, ValueError) as exc:
+        return _err("IFC_MATERIAL_INSPECTION_ERROR", str(exc))
+    return _ok(result, "read-only-ifc-step-inspection")
+
+
+def _handle_propose_material_plan(args: dict[str, Any]) -> dict[str, Any]:
+    if not args.get("ifc_path"):
+        return _err("INVALID_ARGUMENTS", "ifc_path is required")
+    overrides = args.get("overrides", {})
+    if not isinstance(overrides, dict):
+        return _err(
+            "INVALID_ARGUMENTS",
+            "overrides must be an object keyed by material name or profile",
+        )
+    try:
+        result = propose_material_plan(str(args["ifc_path"]), overrides=overrides)
+    except (IfcMaterialError, OSError, TypeError, ValueError) as exc:
+        return _err("IFC_MATERIAL_PLAN_ERROR", str(exc))
+    return _ok(result, "approval-gated-material-plan")
+
+
 def _unsupported(name: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def handler(args: dict[str, Any]) -> dict[str, Any]:
         return _err(
@@ -406,6 +442,23 @@ def build_registry() -> dict[str, ToolDefinition]:
             "Search and rank metadata from user-supplied local IES/LDT files (no web search)",
         ),
         ToolDefinition(
+            "bim_inspect_ifc_materials",
+            "read",
+            "implemented",
+            _handle_inspect_ifc_materials,
+            "Read IFC building elements, material associations and explicit reflectance properties",
+        ),
+        ToolDefinition(
+            "bim_propose_material_plan",
+            "read",
+            "implemented",
+            _handle_propose_material_plan,
+            (
+                "Create an approval-only reflectance proposal from IFC materials; "
+                "does not apply changes"
+            ),
+        ),
+        ToolDefinition(
             "design_calculate_facade",
             "read",
             "partial",
@@ -413,6 +466,16 @@ def build_registry() -> dict[str, ToolDefinition]:
             (
                 "Calculate direct vertical illuminance on a facade grid from Type-C "
                 "IES photometry; external result only"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_evo_version",
+            "read",
+            "partial",
+            _handle_dialux_version,
+            (
+                "Read the running DIALux executable version; exact match does not "
+                "enable unverified UI writes"
             ),
         ),
         ToolDefinition(

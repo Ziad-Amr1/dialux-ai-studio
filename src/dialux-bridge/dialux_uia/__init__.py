@@ -9,6 +9,7 @@ from .client import (
     run_action,
     select_mode,
     status,
+    version,
 )
 
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "run_action",
     "select_mode",
     "status",
+    "version",
 ]

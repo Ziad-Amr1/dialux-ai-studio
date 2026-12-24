@@ -157,6 +157,11 @@ def test_dialux_ui_actions_require_confirmation_before_touching_desktop():
     assert mode_result["error"]["code"] == "DIALUX_UI_ACTION_ERROR"
 
 
+def test_dialux_evo_version_preflight_is_registered_as_partial():
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_evo_version"]["status"] == "partial"
+
+
 def test_facade_rgb_and_dialux_ui_tool_statuses_are_truthful():
     tools = {tool["name"]: tool for tool in list_tools()}
     assert tools["facade_build_rgb_gldf"]["status"] == "implemented"
