@@ -89,9 +89,30 @@ def test_local_catalog_search_filters_and_ranks_known_metadata() -> None:
     catalog = Catalog(
         root="/catalog",
         luminaires=[
-            Luminaire(\n                "A", "/catalog/a.ies", "ies", manufacturer="Acme",\n                luminous_flux_lm=1200, power_w=12\n            ),
-            Luminaire(\n                "B", "/catalog/b.ldt", "ldt", manufacturer="Acme",\n                luminous_flux_lm=1000, power_w=8\n            ),
-            Luminaire(\n                "C", "/catalog/c.ies", "ies", manufacturer="Other",\n                luminous_flux_lm=900, power_w=9\n            ),
+            Luminaire(
+                "A",
+                "/catalog/a.ies",
+                "ies",
+                manufacturer="Acme",
+                luminous_flux_lm=1200,
+                power_w=12,
+            ),
+            Luminaire(
+                "B",
+                "/catalog/b.ldt",
+                "ldt",
+                manufacturer="Acme",
+                luminous_flux_lm=1000,
+                power_w=8,
+            ),
+            Luminaire(
+                "C",
+                "/catalog/c.ies",
+                "ies",
+                manufacturer="Other",
+                luminous_flux_lm=900,
+                power_w=9,
+            ),
         ],
     )
     result = search_local_catalog(catalog, manufacturer="acme", sort_by="efficacy")
