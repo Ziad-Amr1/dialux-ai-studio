@@ -13,7 +13,6 @@ from dialux_lighting.dialux_bridge import (
 )
 from dialux_lighting.gldf import GldfError, RgbChannel, build_rgb_gldf, validate_gldf_package
 
-
 IES = """IESNA:LM-63-2002
 [MANUFAC] Test Manufacturer
 TILT=NONE
