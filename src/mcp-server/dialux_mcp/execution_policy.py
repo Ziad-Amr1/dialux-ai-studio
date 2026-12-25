@@ -45,7 +45,9 @@ def _new_output(value: Any, root: Path, field: str) -> str:
     return str(target)
 
 
-def authorize_tool(name: str, arguments: dict[str, Any], *, status: str, kind: str) -> dict[str, Any]:
+def authorize_tool(
+    name: str, arguments: dict[str, Any], *, status: str, kind: str
+) -> dict[str, Any]:
     """Return normalized arguments or raise when the configured policy denies the action."""
     args = dict(arguments)
 
@@ -64,7 +66,9 @@ def authorize_tool(name: str, arguments: dict[str, Any], *, status: str, kind: s
         work_dir = Path(args.get("work_dir") or (root / "working-copies")).expanduser()
         work_dir = work_dir.resolve(strict=False)
         if not _inside(work_dir, root):
-            raise ExecutionPolicyError("working-copy destination must stay inside DIALUX_AI_WORKSPACE")
+            raise ExecutionPolicyError(
+                "working-copy destination must stay inside DIALUX_AI_WORKSPACE"
+            )
         args["work_dir"] = str(work_dir)
         # This is an internally granted standing permission, not a caller-supplied
         # boolean. The source project is copied; the original is never opened.
