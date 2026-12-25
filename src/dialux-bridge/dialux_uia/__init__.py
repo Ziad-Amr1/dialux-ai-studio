@@ -2,6 +2,7 @@
 
 from .client import (
     DIALUX_MODES,
+    DIALUX_TOOL_IDS,
     UiaError,
     calculate,
     dump,
@@ -17,6 +18,7 @@ from .client import (
 
 __all__ = [
     "DIALUX_MODES",
+    "DIALUX_TOOL_IDS",
     "UiaError",
     "calculate",
     "dump",
