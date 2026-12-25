@@ -47,9 +47,9 @@ from dialux_lighting import (
     run_dialux_calculation,
     save_plan,
     search_local_catalog,
+    invoke_dialux_tool_action,
     select_dialux_mode,
     select_dialux_tool,
-    invoke_dialux_tool_action,
     validate_gldf_package,
 )
 from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
