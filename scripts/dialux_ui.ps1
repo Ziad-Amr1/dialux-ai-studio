@@ -203,21 +203,17 @@ try {
       $fileNameEdit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($resolvedFile)
     } catch { throw "OPEN_DIALOG_SET_FILENAME_FAILED: $($_.Exception.Message)" }
 
-    $openButton = Find-ElementById @($dialogWindow) '1'
-    if ($null -eq $openButton -or
-        $openButton.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
-      $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Button)
-      $buttons = $dialogWindow.FindAll(
-        [System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
-      $openButton = $null
-      foreach ($button in $buttons) {
-        if ($button.Current.IsEnabled -and
-            $button.Current.Name -match '^(Open|فتح|Öffnen|Abrir|Ouvrir)$') {
-          $openButton = $button
-          break
-        }
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+      [System.Windows.Automation.ControlType]::Button)
+    $buttons = $dialogWindow.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    $openButton = $null
+    foreach ($button in $buttons) {
+      if ($button.Current.IsEnabled -and
+          $button.Current.Name -match '^(Open|فتح|Öffnen|Abrir|Ouvrir)$') {
+        $openButton = $button
+        break
       }
     }
     if ($null -eq $openButton) { throw 'OPEN_DIALOG_BUTTON_NOT_FOUND' }
