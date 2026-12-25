@@ -199,8 +199,8 @@ def cmd_capture(args) -> int:
 
 
 def cmd_ui(args) -> int:
-    from dialux_uia import UiaError, run_action
     from dialux_mcp.execution_policy import ExecutionPolicyError, authorize_tool
+    from dialux_uia import UiaError, run_action
 
     try:
         work_dir = args.work_dir
