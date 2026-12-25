@@ -251,7 +251,8 @@ def import_luminaire_file(
             f"file_path must be an existing supported photometry file: {source}"
         )
     try:
-        from dialux_uia import UiaError, import_luminaire_file as uia_import
+        from dialux_uia import UiaError
+        from dialux_uia import import_luminaire_file as uia_import
     except ImportError as exc:
         raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
     try:
