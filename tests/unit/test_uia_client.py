@@ -100,3 +100,25 @@ def test_timeout_raises(fake_env, monkeypatch):
     monkeypatch.setattr(client.subprocess, "run", boom)
     with pytest.raises(client.UiaError):
         client.run_action("status", timeout_s=1)
+
+
+
+def test_import_luminaire_file_uses_allow_listed_native_menu_action(tmp_path, fake_env):
+    photometry = tmp_path / "fixture.ies"
+    photometry.write_text("IESNA:LM-63-2002", encoding="utf-8")
+
+    result = client.import_luminaire_file(photometry, process_id=31128)
+
+    assert result["ok"] is True
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "import-luminaire"
+    assert argv[argv.index("-FilePath") + 1] == str(photometry.resolve())
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_import_luminaire_file_rejects_unknown_extension(tmp_path, fake_env):
+    unsupported = tmp_path / "model.ifc"
+    unsupported.write_text("not photometry", encoding="utf-8")
+
+    with pytest.raises(client.UiaError):
+        client.import_luminaire_file(unsupported)
