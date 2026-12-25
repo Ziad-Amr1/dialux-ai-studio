@@ -20,7 +20,7 @@ dependencies = [
 dialux-ai = "dialux_cli:main"
 
 [project.optional-dependencies]
-dev = ["ruff>=0.5", "pytest>=8", "mypy>=1.10"]
+dev = ["ruff>=0.5", "pytest>=8", "mypy>=1.10", "reportlab>=4"]
 
 [tool.setuptools.packages.find]
 where = [
