@@ -71,6 +71,8 @@ def run_action(
     timeout_s: float = 120.0,
 ) -> dict:
     """Run one allow-listed action and return its JSON result (never raises on ok=false)."""
+    if allow_original:
+        raise UiaError("allow_original is permanently disabled; use a disposable working copy")
     if sys.platform != "win32":
         raise UiaError("UI Automation is only available on Windows")
     if action not in ALLOWED_ACTIONS:
@@ -114,9 +116,6 @@ def run_action(
         argv += ["-Evo", str(source)]
     if work_dir is not None:
         argv += ["-WorkDir", str(Path(work_dir).expanduser().resolve())]
-    if allow_original:
-        raise UiaError("allow_original is permanently disabled; use a disposable working copy")
-
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv
             argv,
