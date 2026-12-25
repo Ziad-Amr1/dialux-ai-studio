@@ -227,6 +227,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "dialux_inspect_project_tree": _object({"process_id": _integer(1)}),
     "dialux_inspect_import_menu": _object({"process_id": _integer(1)}),
+    "dialux_inspect_active_luminaire": _object({"process_id": _integer(1)}),
     "dialux_invoke_tool_action": _object(
         {
             "tool_id": DIALUX_TOOL_ID,
