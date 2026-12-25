@@ -38,13 +38,13 @@ namespaces = false
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src/agent-runtime", "src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting", "src/dialux-bridge"]
+src = ["src/cli", "src/agent-runtime", "src/mcp-server", "src/project-engine", "src/geometry-engine", "src/lighting-engine", "src/qa-engine", "src/reporting", "src/dialux-bridge"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["dialux_agent", "dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting", "dialux_lighting", "dialux_mcp"]
+known-first-party = ["dialux_cli", "ifc_materials", "dialux_agent", "dialux_project", "dialux_probe", "dialux_uia", "dialux_reporting", "dialux_lighting", "dialux_mcp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
