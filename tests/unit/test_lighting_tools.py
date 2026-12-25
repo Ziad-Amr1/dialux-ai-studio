@@ -400,3 +400,37 @@ def test_import_menu_inspection_is_read_only_mcp_tool(monkeypatch):
     assert result["data"]["read_only"] is True
     assert result["data"]["import_started"] is False
     assert seen["process_id"] == 31128
+
+
+def test_active_luminaire_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_active_luminaire"]["status"] == "partial"
+    assert tools["dialux_inspect_active_luminaire"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "active_luminaire_inspected",
+            "identity_texts": ["Dialight", "DuroSite LED", "LAE2MB3BNANNGN"],
+            "fields": {
+                "LuminaireIndex": "1",
+                "LuminaireLabel": "Wall washer",
+                "TotalLuminaireFlux_1": "4000",
+                "Load_1": "32",
+                "LightEfficiency_1": "125",
+            },
+            "selected_equipment": "Normal operation",
+            "read_only": True,
+            "placement_instance_verified": False,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_active_luminaire", fake_inspect)
+    result = dispatch("dialux_inspect_active_luminaire", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["placement_instance_verified"] is False
+    assert result["data"]["fields"]["TotalLuminaireFlux_1"] == "4000"
+    assert seen["process_id"] == 31128
