@@ -2,7 +2,9 @@
 
 Install the checkout first with: python -m pip install -e .
 """
-from dialux_mcp.server import main
+from importlib import import_module
+
+main = import_module("dialux_mcp.server").main
 
 
 if __name__ == "__main__":
