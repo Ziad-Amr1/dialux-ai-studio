@@ -6,11 +6,12 @@ The same policy runs inside `dialux_mcp.handlers.dispatch`, so MCP calls and
 `dialux-ai call` cannot choose different authorization rules.
 
 - **Read-only tools:** automatic.
-- **Session-only UI mode selection:** automatic; it changes the active UI mode, not project data.
+- **Session-only UI selection:** mode and captured tool-tab selection are automatic; they change the active UI context, not project data. Tool tabs are selected only by exact allow-listed AutomationIds and must be uniquely found and read back as selected.
 - **Working-copy creation/opening:** automatic after `DIALUX_AI_WORKSPACE` is configured. The source is copied; the destination must remain inside the workspace.
 - **Generated files:** automatic only when the destination is a new file inside the workspace. Existing files are never overwritten.
 - **Lighting plans:** external JSON files, written only as new files inside the workspace.
-- **Native calculation:** denied unless `DIALUX_AI_ALLOW_CALCULATION=1`; requires build 5.14.1.2, a working copy and a single enabled calculation button. Completion is not verified.
+- **Facade layout and optimization:** external proposals only. The optimizer changes aim points in its external result; it does not modify the native DIALux scene.
+- **Native calculation:** denied unless `DIALUX_AI_ALLOW_CALCULATION=1`; requires build 5.14.1.2, an exact active-document path inside `DIALUX_AI_WORKSPACE/working-copies`, and one uniquely identified enabled calculation button. A disabled-to-enabled button cycle is only a UI lifecycle signal; calculation success and native result values are not verified.
 - **Native project writes:** still unavailable; planned handlers return `CAPABILITY_UNSUPPORTED`.
 - **Persistent application actions:** DIALux launch and global luminaire-catalog import are denied by default. They require a deliberate local environment opt-in; no per-call `user_confirmed` boolean is accepted from the AI.
 
