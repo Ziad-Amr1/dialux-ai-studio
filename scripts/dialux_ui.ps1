@@ -123,7 +123,8 @@ try {
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
     $target = Join-Path $WorkDir ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
-    Copy-Item -LiteralPath $src -Destination $target -Force
+    if (Test-Path -LiteralPath $target) { throw "WORKING_COPY_ALREADY_EXISTS: $target" }
+    Copy-Item -LiteralPath $src -Destination $target
     $before = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
     $after = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
     $proc = Start-Process -FilePath $target -PassThru
