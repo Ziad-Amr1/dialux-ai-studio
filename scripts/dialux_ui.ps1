@@ -16,6 +16,7 @@
     inspect-project-tree read visible Project Tree entries (read-only; tool must be selected)
     inspect-import-menu expand File > Import and list available formats (no import is started)
     inspect-active-luminaire read active luminaire identity/photometry fields (read-only)
+    inspect-report-save-menu expand native report Save as menu (read-only; does not save)
     calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
@@ -27,7 +28,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','inspect-import-menu','inspect-active-luminaire','open-copy','import-luminaire','calculate')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','inspect-import-menu','inspect-active-luminaire','inspect-report-save-menu','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$FilePath,
@@ -309,6 +310,133 @@ try {
       read_only = $true
       placement_instance_verified = $false
       note = 'These values describe the active luminaire panel/definition. They do not prove a luminaire instance has been placed in the scene.'
+    }
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 8 -Compress
+    exit 0
+  }
+
+  if ($Action -eq 'inspect-report-save-menu') {
+    if ($procs.Count -ne 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $target = $procs[0]
+    $windows = @(Get-ProcessWindows $target.Id)
+    $tabCandidates = @(Find-ElementsById $windows 'OutputTreeTool')
+    $tabs = @($tabCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::TabItem
+    })
+    if ($tabs.Count -ne 1) {
+      throw "OUTPUT_TREE_TAB_NOT_UNIQUE: found $($tabs.Count) TabItem controls"
+    }
+    $outputTab = $tabs[0]
+    if (-not $outputTab.Current.IsEnabled) { throw 'OUTPUT_TREE_TAB_DISABLED' }
+    $tabSelection = $null
+    if (-not $outputTab.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$tabSelection)) {
+      throw 'OUTPUT_TREE_SELECTION_PATTERN_UNAVAILABLE'
+    }
+    if (-not $tabSelection.Current.IsSelected) {
+      throw 'OUTPUT_TREE_TAB_NOT_SELECTED: select OutputTreeTool first'
+    }
+
+    $viewers = @(Find-ElementsById @($outputTab) '_reportViewerControl')
+    $printButtons = @(Find-ElementsById @($outputTab) 'ButtonPrintDocument')
+    if ($viewers.Count -ne 1 -or
+        $viewers[0].Current.ClassName -ne 'StiWpfViewerControl') {
+      throw "REPORT_VIEWER_NOT_UNIQUE_OR_WRONG_TYPE: found $($viewers.Count)"
+    }
+    if ($printButtons.Count -ne 1 -or
+        $printButtons[0].Current.ControlType -ne [System.Windows.Automation.ControlType]::Button -or
+        -not $printButtons[0].Current.IsEnabled) {
+      throw 'REPORT_PRINT_BUTTON_NOT_UNIQUE_OR_DISABLED'
+    }
+
+    $saveMenus = @(Find-ElementsById @($outputTab) 'MenuSaveAs')
+    if ($saveMenus.Count -ne 1 -or
+        $saveMenus[0].Current.ControlType -ne [System.Windows.Automation.ControlType]::Menu) {
+      throw "REPORT_SAVE_MENU_NOT_UNIQUE_OR_WRONG_TYPE: found $($saveMenus.Count)"
+    }
+    $saveMenu = $saveMenus[0]
+    $items = $saveMenu.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::MenuItem))
+    )
+    if ($items.Count -ne 1) {
+      throw "REPORT_SAVE_MENU_ITEM_NOT_UNIQUE: found $($items.Count)"
+    }
+    $saveItem = $items[0]
+    $labels = $saveItem.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text))
+    )
+    $saveLabel = @($labels | ForEach-Object { [string]$_.Current.Name } |
+      Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($saveLabel -notcontains 'Save as...') {
+      throw "REPORT_SAVE_MENU_LABEL_MISMATCH: $($saveLabel -join ' | ')"
+    }
+
+    $expand = $null
+    $expanded = $false
+    $menuExpanded = $false
+    if ($saveItem.TryGetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$expand)) {
+      $state = $expand.Current.ExpandCollapseState
+      if ($state -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+        $expand.Expand()
+        Start-Sleep -Milliseconds 200
+      }
+      $expanded = (
+        $expand.Current.ExpandCollapseState -eq
+        [System.Windows.Automation.ExpandCollapseState]::Expanded
+      )
+      $menuExpanded = $true
+    }
+
+    $formatItems = $saveItem.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::MenuItem))
+    )
+    $formats = New-Object System.Collections.Generic.List[object]
+    foreach ($item in $formatItems) {
+      $textElements = $item.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+          [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+          [System.Windows.Automation.ControlType]::Text))
+      )
+      $visibleText = @($textElements | ForEach-Object { [string]$_.Current.Name } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+      $formats.Add(@{
+        automation_id = [string]$item.Current.AutomationId
+        name = [string]$item.Current.Name
+        text = $visibleText
+        enabled = [bool]$item.Current.IsEnabled
+      })
+    }
+
+    $result.report_save_menu = @{
+      process_id = $target.Id
+      tool_id = 'OutputTreeTool'
+      report_viewer_confirmed = $true
+      print_button_enabled = $true
+      save_as_label = $saveLabel
+      save_menu_expand_pattern_available = $menuExpanded
+      save_menu_expanded = $expanded
+      format_option_count = $formats.Count
+      format_options = $formats.ToArray()
+      save_dialog_opened = $false
+      file_written = $false
+      project_modified = $false
+      read_only = $true
+      note = 'Only the Save as menu was expanded and inspected. No format was selected and no file was written.'
     }
     $result.ok = $true
     $result | ConvertTo-Json -Depth 8 -Compress
