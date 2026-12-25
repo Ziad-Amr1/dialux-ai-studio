@@ -39,6 +39,8 @@ from .facade import (
     FacadeLightingError,
     FacadeLuminaire,
     calculate_facade_grid,
+    optimize_facade_aiming,
+    propose_facade_layout,
 )
 from .gldf import GldfError, RgbChannel, build_rgb_gldf, validate_gldf_package
 from .layout import PROVENANCE as PROPOSAL_PROVENANCE
@@ -74,6 +76,8 @@ __all__ = [
     "RequirementError",
     "calculate_horizontal_grid",
     "calculate_facade_grid",
+    "propose_facade_layout",
+    "optimize_facade_aiming",
     "build_rgb_gldf",
     "validate_gldf_package",
     "prepare_dialux_import_handoff",
