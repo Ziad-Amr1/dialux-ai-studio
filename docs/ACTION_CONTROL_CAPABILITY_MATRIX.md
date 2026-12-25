@@ -38,6 +38,7 @@ The status prefix is included in each tool description.
 | `dialux_evo_version` | partial | Reads the running executable version |
 | `dialux_open_working_copy` | partial | Opens a working copy after confirmation |
 | `dialux_select_mode` | partial | Changes the selected DIALux mode after confirmation |
+| `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import after confirmation; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable after confirmation |
 | `dialux_read_native_report` | implemented | Reads a user-supplied DIALux PDF report |
@@ -70,10 +71,12 @@ These planned native write handlers intentionally return `CAPABILITY_UNSUPPORTED
 
 ## Important limitations for the exterior project
 
-The repository can prepare external calculations from verified IES photometry and calculate a
-vertical facade grid. It cannot yet create native DIALux calculation surfaces, place/aim
-luminaires in the active project, run the native calculation, or export/read back native results
-automatically. The current UIA bridge has no geometry-selection or viewport-drawing action.
+The repository can submit a supported local IES/LDT/GLDF/ULD photometry file through the
+native File > Import dialog (after confirmation), prepare external calculations from verified
+IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux
+accepted the photometry. The repository cannot yet create native DIALux calculation surfaces,
+place/aim luminaires in the active project, run the native calculation, or export/read back
+native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action.
 
 Adding MCP registration does not solve the observed viewport limitation (no UIA drag/drop or
 geometry patterns). A local, version-specific interactive test is still required before adding
