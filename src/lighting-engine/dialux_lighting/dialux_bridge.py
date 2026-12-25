@@ -179,6 +179,28 @@ def inspect_dialux_ui() -> dict[str, Any]:
         raise DialuxBridgeError(str(exc)) from exc
 
 
+def inspect_dialux_import_menu(*, process_id: int | None = None) -> dict[str, Any]:
+    """Expand and read File > Import options without selecting an import command."""
+    try:
+        from dialux_uia import UiaError, inspect_import_menu
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = inspect_import_menu(process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux File > Import menu inspection failed"))
+        )
+    return {
+        "status": "import_menu_inspected",
+        **result.get("import_menu", {}),
+        "provenance": "native-dialux-ui-automation",
+        "project_modified": False,
+    }
+
+
 def inspect_dialux_project_tree(*, process_id: int | None = None) -> dict[str, Any]:
     """Read visible native Project Tree nodes without expanding or editing the model."""
     try:
