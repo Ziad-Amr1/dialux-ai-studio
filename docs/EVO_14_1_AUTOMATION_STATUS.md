@@ -53,6 +53,7 @@ MCP tool: \`dialux_evo_version\`
 | Inspect native Project Tree | Partial: read-only visible ListItem labels/AutomationIds and expansion indicators after `ProjectTreeTool` is selected; warns when filters are active, does not expand or clear them |
 | Inspect File > Import | Partial: expands the File and Import menus and lists visible import options; does not select a format, choose a file or import a model |
 | Inspect active luminaire panel | Partial: reads visible active/catalog luminaire identity and photometric fields (index, label, flux, load, efficacy, equipment); does not prove an instance is placed |
+| Inspect report Save as menu | Partial: checks native report viewer + Print readiness, expands `MenuSaveAs` and reads visible format options; no file/dialog is opened or saved |
 | Invoke native DIALux calculation | Partial: opt-in trigger checks exact build, active project path under the workspace working-copies folder, and a unique enabled button; observes button lifecycle only |
 | Verify native calculation completion/results | Not implemented: native PDF export/read-back is still required for result evidence |
 | Export native results and lighting IFC automatically | Not implemented |
@@ -144,3 +145,10 @@ MCP tool: `dialux_inspect_import_menu` reads the visible child MenuItems under F
 
 
 MCP tool: `dialux_inspect_active_luminaire` reads the expanded LuminaireArrangementTool active-luminaire and Photometric data panels. It returns the text identity and visible values for LuminaireIndex, LuminaireLabel, TotalLuminaireFlux_1, Load_1 and LightEfficiency_1, plus the selected equipment name if the ComboBox selection is exposed. The source UIA capture labels this section “Active luminaire”, so the result describes the active/catalog definition. It is not an instance-placement read-back and must not be used as proof of scene insertion.
+
+
+## Native report Save as menu inspection
+
+MCP tool: `dialux_inspect_report_save_menu`.
+
+It requires `OutputTreeTool` to be selected, the report viewer class `StiWpfViewerControl`, an enabled `ButtonPrintDocument`, and a unique `MenuSaveAs` Menu with one child MenuItem containing the visible text `Save as...`. It expands that MenuItem where supported and returns its visible descendant MenuItems. This is discovery only: no export format is selected, no save dialog is opened and no file is written. The next owner-provided evidence needed is the returned options plus a read-only UIA dump after selecting the PDF option on a disposable copy (do not click Save yet).
