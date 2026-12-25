@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from .calculation import IesPhotometry, candela_at
 
@@ -33,6 +33,12 @@ class FacadeGeometry:
     name: str = "Facade"
 
     def __post_init__(self) -> None:
+        dimensions = (
+            self.width_m, self.height_m, self.origin_x_m, self.origin_y_m,
+            self.origin_z_m, self.azimuth_deg, self.grid_spacing_m,
+        )
+        if not all(math.isfinite(value) for value in dimensions):
+            raise FacadeLightingError("facade dimensions and coordinates must be finite")
         if self.width_m <= 0 or self.height_m <= 0 or self.grid_spacing_m <= 0:
             raise FacadeLightingError("facade dimensions and grid spacing must be > 0")
 
@@ -55,6 +61,12 @@ class FacadeLuminaire:
     product_id: str | None = None
 
     def __post_init__(self) -> None:
+        coordinates = (
+            self.x_m, self.y_m, self.z_m, self.aim_x_m, self.aim_y_m,
+            self.aim_z_m, self.roll_deg, self.dimming,
+        )
+        if not all(math.isfinite(value) for value in coordinates):
+            raise FacadeLightingError("luminaire coordinates, roll and dimming must be finite")
         if self.luminaire_type not in SUPPORTED_LUMINAIRE_TYPES:
             raise FacadeLightingError(
                 f"luminaire_type must be one of {sorted(SUPPORTED_LUMINAIRE_TYPES)}"
@@ -585,3 +597,384 @@ def calculate_facade_grid(
             "External result only; not a native DIALux calculation.",
         )
     )
+
+
+def propose_facade_layout(
+    facade: FacadeGeometry,
+    photometry: IesPhotometry,
+    *,
+    luminaire_type: str,
+    count: int,
+    setback_m: float,
+    mounting_height_m: float,
+    aim_height_m: float,
+    margin_m: float = 0.25,
+    roll_deg: float = 0.0,
+    dimming: float = 1.0,
+    cct_k: int | None = None,
+    rgb_hex: str | None = None,
+    product_id: str | None = None,
+    maintenance_factor: float = 1.0,
+    hotspot_threshold_ratio: float = 1.8,
+    hotspot_local_prominence_ratio: float = 1.25,
+) -> dict[str, object]:
+    """Propose and externally evaluate an evenly spaced single-row facade layout.
+
+    The positive facade normal is treated as the exterior side. Fixtures are placed
+    at the requested positive setback and each is aimed at the facade plane at the
+    same lateral coordinate and explicit target height. This is a transparent
+    geometric starting proposal, not an automatic DIALux scene edit or a claim that
+    this spacing/aim is optimal.
+    """
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
+        raise FacadeLightingError("count must be an integer between 1 and 100")
+    numeric = (setback_m, mounting_height_m, aim_height_m, margin_m, roll_deg, dimming)
+    if not all(math.isfinite(value) for value in numeric):
+        raise FacadeLightingError("layout dimensions and settings must be finite")
+    if setback_m <= 0:
+        raise FacadeLightingError("setback_m must be > 0 on the exterior side of the facade")
+    if mounting_height_m < 0:
+        raise FacadeLightingError("mounting_height_m must be >= 0")
+    if not 0 <= aim_height_m <= facade.height_m:
+        raise FacadeLightingError("aim_height_m must be within the facade height")
+    if margin_m < 0 or 2 * margin_m >= facade.width_m:
+        raise FacadeLightingError("margin_m must be >= 0 and less than half the facade width")
+    if not 0 < dimming <= 1:
+        raise FacadeLightingError("dimming must be in (0, 1]")
+
+    if count == 1:
+        local_positions = [facade.width_m / 2]
+    else:
+        usable_width = facade.width_m - 2 * margin_m
+        spacing = usable_width / (count - 1)
+        local_positions = [margin_m + index * spacing for index in range(count)]
+
+    horizontal, normal = _facade_axes(facade.azimuth_deg)
+    fixtures: list[FacadeLuminaire] = []
+    placements: list[dict[str, object]] = []
+    for index, local_x in enumerate(local_positions, start=1):
+        position = (
+            facade.origin_x_m + horizontal[0] * local_x + normal[0] * setback_m,
+            facade.origin_y_m + horizontal[1] * local_x + normal[1] * setback_m,
+            facade.origin_z_m + mounting_height_m,
+        )
+        target = (
+            facade.origin_x_m + horizontal[0] * local_x,
+            facade.origin_y_m + horizontal[1] * local_x,
+            facade.origin_z_m + aim_height_m,
+        )
+        fixture = FacadeLuminaire(
+            photometry=photometry,
+            luminaire_type=luminaire_type,
+            x_m=position[0],
+            y_m=position[1],
+            z_m=position[2],
+            aim_x_m=target[0],
+            aim_y_m=target[1],
+            aim_z_m=target[2],
+            roll_deg=roll_deg,
+            dimming=dimming,
+            cct_k=cct_k,
+            rgb_hex=rgb_hex,
+            product_id=product_id,
+        )
+        fixtures.append(fixture)
+        placements.append(
+            {
+                "id": f"F-{index:03d}",
+                "luminaire_type": luminaire_type,
+                "photometry_file": photometry.source_file,
+                "local_position_along_facade_m": round(local_x, 4),
+                "position_m": {
+                    "x": round(position[0], 4),
+                    "y": round(position[1], 4),
+                    "z": round(position[2], 4),
+                },
+                "aim_point_m": {
+                    "x": round(target[0], 4),
+                    "y": round(target[1], 4),
+                    "z": round(target[2], 4),
+                },
+                "roll_deg": roll_deg,
+                "dimming": dimming,
+            }
+        )
+
+    result = calculate_facade_grid(
+        facade,
+        fixtures,
+        maintenance_factor=maintenance_factor,
+        hotspot_threshold_ratio=hotspot_threshold_ratio,
+        hotspot_local_prominence_ratio=hotspot_local_prominence_ratio,
+    )
+    actual_spacing = (
+        local_positions[1] - local_positions[0] if len(local_positions) > 1 else None
+    )
+    return {
+        "schema": "dialux-ai.facade-layout-proposal/1",
+        "provenance": "external-facade-layout-proposal",
+        "native_dialux": False,
+        "requires_approval": True,
+        "facade": asdict(facade),
+        "layout": {
+            "strategy": "single_linear_row",
+            "luminaire_type": luminaire_type,
+            "count": count,
+            "setback_m": setback_m,
+            "mounting_height_m": mounting_height_m,
+            "aim_height_m": aim_height_m,
+            "margin_m": margin_m,
+            "spacing_m": actual_spacing,
+            "aiming_rule": (
+                "Each fixture aims to the facade plane at its own lateral coordinate "
+                "and the requested common target height."
+            ),
+        },
+        "placements": placements,
+        "external_calculation": result.to_dict(),
+        "warnings": [
+            "Proposal only: no luminaire was inserted into the DIALux 3D scene.",
+            "Spacing and target height are explicit user inputs, not a claimed optimum.",
+            "Direct vertical illuminance only; interreflection, facade reflectance, glazing, "
+            "obstructions and spill are omitted.",
+            "Validate the selected IES orientation and layout against manufacturer data "
+            "and a native DIALux calculation before design sign-off.",
+        ],
+    }
+
+
+def optimize_facade_aiming(
+    facade: FacadeGeometry,
+    luminaires: Iterable[FacadeLuminaire],
+    *,
+    target_average_lux: float | None = None,
+    minimum_uniformity_u0: float | None = None,
+    max_hotspots: int | None = None,
+    aim_step_m: float = 0.5,
+    max_iterations: int = 4,
+    average_tolerance_fraction: float = 0.1,
+    maintenance_factor: float = 1.0,
+    hotspot_threshold_ratio: float = 1.8,
+    hotspot_local_prominence_ratio: float = 1.25,
+) -> dict[str, object]:
+    """Coordinate-search facade aim points against external photometric targets.
+
+    Only aim points are adjusted. Fixture positions, counts, photometry and types are
+    fixed. The algorithm is deterministic and bounded; it is a local search, not a
+    global optimum or a native DIALux workflow.
+    """
+    lights = tuple(luminaires)
+    if not lights:
+        raise FacadeLightingError("at least one luminaire is required")
+    if len(lights) > 12:
+        raise FacadeLightingError("at most 12 luminaires may be optimized in one request")
+    if target_average_lux is None and minimum_uniformity_u0 is None and max_hotspots is None:
+        raise FacadeLightingError("provide at least one lighting target")
+    if target_average_lux is not None and (
+        not math.isfinite(target_average_lux) or target_average_lux <= 0
+    ):
+        raise FacadeLightingError("target_average_lux must be finite and > 0")
+    if minimum_uniformity_u0 is not None and (
+        not math.isfinite(minimum_uniformity_u0) or not 0 <= minimum_uniformity_u0 <= 1
+    ):
+        raise FacadeLightingError("minimum_uniformity_u0 must be between 0 and 1")
+    if max_hotspots is not None and (
+        isinstance(max_hotspots, bool) or not isinstance(max_hotspots, int) or max_hotspots < 0
+    ):
+        raise FacadeLightingError("max_hotspots must be a non-negative integer")
+    if not math.isfinite(aim_step_m) or aim_step_m <= 0:
+        raise FacadeLightingError("aim_step_m must be finite and > 0")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or not 1 <= max_iterations <= 10:
+        raise FacadeLightingError("max_iterations must be an integer between 1 and 10")
+    if not math.isfinite(average_tolerance_fraction) or not 0 <= average_tolerance_fraction <= 1:
+        raise FacadeLightingError("average_tolerance_fraction must be between 0 and 1")
+
+    grid_points = math.ceil(facade.width_m / facade.grid_spacing_m) * math.ceil(
+        facade.height_m / facade.grid_spacing_m
+    )
+    if grid_points > 5000:
+        raise FacadeLightingError("optimization grid exceeds 5000 points; increase grid_spacing_m")
+
+    horizontal, normal = _facade_axes(facade.azimuth_deg)
+    aim_coordinates: list[tuple[float, float]] = []
+    for light in lights:
+        offset = (
+            light.aim_x_m - facade.origin_x_m,
+            light.aim_y_m - facade.origin_y_m,
+            light.aim_z_m - facade.origin_z_m,
+        )
+        signed_plane_offset = _dot(offset, normal)
+        if abs(signed_plane_offset) > 0.05:
+            raise FacadeLightingError(
+                "all initial aim points must lie on the facade plane within 0.05 m"
+            )
+        local_x = _dot(offset, horizontal)
+        local_z = light.aim_z_m - facade.origin_z_m
+        if not 0 <= local_x <= facade.width_m or not 0 <= local_z <= facade.height_m:
+            raise FacadeLightingError("all initial aim points must lie within the facade bounds")
+        aim_coordinates.append((local_x, local_z))
+
+    def evaluate(items: tuple[FacadeLuminaire, ...]):
+        return calculate_facade_grid(
+            facade,
+            items,
+            maintenance_factor=maintenance_factor,
+            hotspot_threshold_ratio=hotspot_threshold_ratio,
+            hotspot_local_prominence_ratio=hotspot_local_prominence_ratio,
+        )
+
+    def score(result: FacadeLightingResult) -> float:
+        terms: list[float] = []
+        if target_average_lux is not None:
+            terms.append(abs(result.average_vertical_lux - target_average_lux) / target_average_lux)
+        if minimum_uniformity_u0 is not None:
+            terms.append(max(0.0, minimum_uniformity_u0 - result.uniformity_u0))
+        if max_hotspots is not None:
+            terms.append(
+                max(0, result.hotspot_count - max_hotspots) / max(1, result.point_count)
+            )
+        return sum(terms)
+
+    def target_status(result: FacadeLightingResult) -> dict[str, bool]:
+        checks: dict[str, bool] = {}
+        if target_average_lux is not None:
+            checks["average_lux"] = (
+                abs(result.average_vertical_lux - target_average_lux)
+                / target_average_lux
+                <= average_tolerance_fraction
+            )
+        if minimum_uniformity_u0 is not None:
+            checks["minimum_uniformity_u0"] = (
+                result.uniformity_u0 >= minimum_uniformity_u0
+            )
+        if max_hotspots is not None:
+            checks["maximum_hotspots"] = result.hotspot_count <= max_hotspots
+        return checks
+
+    def summary(result: FacadeLightingResult) -> dict[str, object]:
+        return {
+            "average_vertical_lux": result.average_vertical_lux,
+            "minimum_vertical_lux": result.minimum_vertical_lux,
+            "maximum_vertical_lux": result.maximum_vertical_lux,
+            "uniformity_u0": result.uniformity_u0,
+            "hotspot_count": result.hotspot_count,
+            "point_count": result.point_count,
+        }
+
+    current = lights
+    current_result = evaluate(current)
+    initial_result = current_result
+    current_score = score(current_result)
+    initial_score = current_score
+    evaluations = 1
+    history: list[dict[str, object]] = [
+        {"iteration": 0, "score": current_score, "metrics": summary(current_result)}
+    ]
+
+    for iteration in range(1, max_iterations + 1):
+        step = aim_step_m / (2 ** (iteration - 1))
+        iteration_improved = False
+        for light_index, (current_u, current_z) in enumerate(
+            [(item[0], item[1]) for item in aim_coordinates]
+        ):
+            best_candidate = current
+            best_result = current_result
+            best_score = current_score
+            for delta_u, delta_z in (
+                (step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step)
+            ):
+                candidate_u = min(facade.width_m, max(0.0, current_u + delta_u))
+                candidate_z = min(facade.height_m, max(0.0, current_z + delta_z))
+                if (candidate_u, candidate_z) == (current_u, current_z):
+                    continue
+                target = (
+                    facade.origin_x_m + horizontal[0] * candidate_u,
+                    facade.origin_y_m + horizontal[1] * candidate_u,
+                    facade.origin_z_m + candidate_z,
+                )
+                candidate_light = replace(
+                    current[light_index],
+                    aim_x_m=target[0],
+                    aim_y_m=target[1],
+                    aim_z_m=target[2],
+                )
+                candidate_lights = list(current)
+                candidate_lights[light_index] = candidate_light
+                try:
+                    candidate_result = evaluate(tuple(candidate_lights))
+                except FacadeLightingError:
+                    continue
+                evaluations += 1
+                candidate_score = score(candidate_result)
+                if candidate_score + 1e-12 < best_score:
+                    best_candidate = tuple(candidate_lights)
+                    best_result = candidate_result
+                    best_score = candidate_score
+            if best_score + 1e-12 < current_score:
+                current = best_candidate
+                current_result = best_result
+                current_score = best_score
+                aim_offset = (
+                    current[light_index].aim_x_m - facade.origin_x_m,
+                    current[light_index].aim_y_m - facade.origin_y_m,
+                    current[light_index].aim_z_m - facade.origin_z_m,
+                )
+                aim_coordinates[light_index] = (
+                    _dot(aim_offset, horizontal),
+                    current[light_index].aim_z_m - facade.origin_z_m,
+                )
+                iteration_improved = True
+        history.append(
+            {"iteration": iteration, "score": current_score, "metrics": summary(current_result)}
+        )
+        if not iteration_improved:
+            break
+
+    checks = target_status(current_result)
+    output_luminaires = [
+        {
+            "id": f"F-{index:03d}",
+            "luminaire_type": light.luminaire_type,
+            "photometry_file": light.photometry.source_file,
+            "position_m": {"x": light.x_m, "y": light.y_m, "z": light.z_m},
+            "aim_point_m": {
+                "x": light.aim_x_m, "y": light.aim_y_m, "z": light.aim_z_m
+            },
+            "roll_deg": light.roll_deg,
+            "dimming": light.dimming,
+            "quantity": light.quantity,
+        }
+        for index, light in enumerate(current, start=1)
+    ]
+    return {
+        "schema": "dialux-ai.facade-optimization/1",
+        "provenance": "external-facade-optimization",
+        "native_dialux": False,
+        "requires_approval": True,
+        "optimization_scope": "aim_points_only",
+        "targets": {
+            "target_average_lux": target_average_lux,
+            "average_tolerance_fraction": average_tolerance_fraction,
+            "minimum_uniformity_u0": minimum_uniformity_u0,
+            "max_hotspots": max_hotspots,
+        },
+        "initial": {"score": initial_score, "metrics": summary(initial_result)},
+        "final": {
+            "score": current_score,
+            "metrics": summary(current_result),
+            "target_checks": checks,
+            "all_targets_met": bool(checks) and all(checks.values()),
+        },
+        "evaluations": evaluations,
+        "iterations": len(history) - 1,
+        "history": history,
+        "optimized_luminaires": output_luminaires,
+        "warnings": [
+            "External optimization only; no DIALux scene or project data was changed.",
+            "Only luminaire aim points were adjusted; positions, count, photometry and types were fixed.",
+            "This is a bounded coordinate search and does not guarantee a global optimum.",
+            "Direct facade illuminance only; interreflection, facade reflectance, glazing, obstructions, "
+            "spill, glare and standards compliance are not evaluated.",
+            "Run a native DIALux calculation and review the exported native report before sign-off.",
+        ],
+    }
