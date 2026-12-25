@@ -176,3 +176,13 @@ def test_invoke_tool_action_rejects_cross_tool_or_unverified_pairs(fake_env):
         client.invoke_tool_action("SpaceTool", "aid_DrawPoint")
     with pytest.raises(client.UiaError, match="approved actions"):
         client.invoke_tool_action("IfcExportTool", "aid_ExportIfc")
+
+
+def test_project_tree_inspection_is_a_read_only_action(fake_env):
+    result = client.inspect_project_tree(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-project-tree"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-project-tree"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-ToolActionId" not in argv
