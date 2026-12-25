@@ -69,9 +69,8 @@ def test_live_project_refused(tmp_path, fake_env):
     live.write_bytes(b"x")
     with pytest.raises(client.UiaError):
         client.open_copy(live)
-    result = client.open_copy(live, allow_original=True)
-    assert result["ok"] is True
-    assert "-AllowOriginal" in fake_env["argv"]
+    with pytest.raises(client.UiaError, match="permanently disabled"):
+        client.open_copy(live, allow_original=True)
 
 
 def test_missing_file_rejected(tmp_path, fake_env):
