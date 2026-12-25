@@ -784,8 +784,14 @@ def optimize_facade_aiming(
         raise FacadeLightingError("max_hotspots must be a non-negative integer")
     if not math.isfinite(aim_step_m) or aim_step_m <= 0:
         raise FacadeLightingError("aim_step_m must be finite and > 0")
-    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int) or not 1 <= max_iterations <= 10:
-        raise FacadeLightingError("max_iterations must be an integer between 1 and 10")
+    if (
+        isinstance(max_iterations, bool)
+        or not isinstance(max_iterations, int)
+        or not 1 <= max_iterations <= 10
+    ):
+        raise FacadeLightingError(
+            "max_iterations must be an integer between 1 and 10"
+        )
     if not math.isfinite(average_tolerance_fraction) or not 0 <= average_tolerance_fraction <= 1:
         raise FacadeLightingError("average_tolerance_fraction must be between 0 and 1")
 
@@ -971,10 +977,18 @@ def optimize_facade_aiming(
         "optimized_luminaires": output_luminaires,
         "warnings": [
             "External optimization only; no DIALux scene or project data was changed.",
-            "Only luminaire aim points were adjusted; positions, count, photometry and types were fixed.",
+            (
+                "Only luminaire aim points were adjusted; positions, count, photometry "
+                "and types were fixed."
+            ),
             "This is a bounded coordinate search and does not guarantee a global optimum.",
-            "Direct facade illuminance only; interreflection, facade reflectance, glazing, obstructions, "
-            "spill, glare and standards compliance are not evaluated.",
-            "Run a native DIALux calculation and review the exported native report before sign-off.",
+            (
+                "Direct facade illuminance only; interreflection, facade reflectance, "
+                "glazing, obstructions, spill, glare and standards compliance are not evaluated."
+            ),
+            (
+                "Run a native DIALux calculation and review the exported native report "
+                "before sign-off."
+            ),
         ],
     }
