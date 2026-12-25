@@ -63,15 +63,16 @@ def test_valid_mode_passes(fake_env):
     assert "OutputMode" in fake_env["argv"]
 
 
-def test_live_project_refused(tmp_path, fake_env):
+def test_live_project_is_only_passed_as_copy_source(tmp_path, fake_env):
     live = tmp_path / "DIALux" / "Projects" / "p.evo"
     live.parent.mkdir(parents=True)
     live.write_bytes(b"x")
-    with pytest.raises(client.UiaError):
-        client.open_copy(live)
-    result = client.open_copy(live, allow_original=True)
-    assert result["ok"] is True
-    assert "-AllowOriginal" in fake_env["argv"]
+    client.open_copy(live)
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Evo") + 1] == str(live.resolve())
+    assert "-AllowOriginal" not in argv
+    with pytest.raises(client.UiaError, match="permanently disabled"):
+        client.open_copy(live, allow_original=True)
 
 
 def test_missing_file_rejected(tmp_path, fake_env):

@@ -22,10 +22,11 @@
 
 ## Executable MCP inventory
 
-The MCP server exposes only registry entries with a non-null handler, status other than
-`planned`, and kind other than `write`. File-writing handlers are withheld until an
-operation-hash-bound, single-use approval-token flow and output-path confinement exist.
-The status prefix is included in each tool description.
+The MCP server exposes registry entries with a non-null handler and status other than
+`planned`. All calls pass through the shared execution policy in `dispatch`. File-writing
+handlers are exposed but can create only new outputs inside `DIALUX_AI_WORKSPACE`; the same
+rule applies to CLI dispatch. Persistent application actions are denied by default and use
+local environment opt-ins. The status prefix is included in each tool description.
 
 | Tool | Registry status | Effect |
 |---|---|---|
@@ -36,27 +37,28 @@ The status prefix is included in each tool description.
 | `bim_propose_material_plan` | implemented | Produces a proposal only |
 | `design_calculate_facade` | partial | External vertical illuminance calculation |
 | `dialux_evo_version` | partial | Reads the running executable version |
-| `dialux_open_working_copy` | partial | Opens a working copy after confirmation |
-| `dialux_select_mode` | partial | Changes the selected DIALux mode after confirmation |
-| `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import after confirmation; placement is not included |
+| `dialux_open_working_copy` | partial | Copies source and opens only the workspace copy; workspace required |
+| `dialux_select_mode` | partial | Changes the active UI mode; automatic session action |
+| `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
-| `dialux_launch` | partial | Launches an explicitly supplied executable after confirmation |
+| `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
 | `dialux_read_native_report` | implemented | Reads a user-supplied DIALux PDF report |
 | `dialux_ui_dump` | partial | Reads a bounded UI Automation tree |
 | `design_propose_layout` | implemented | Produces a placement proposal; no DIALux writes |
 | `design_parse_requirements` | implemented | Validates tagged lighting requirements |
 | `luminaire_configure_variant` | implemented | Validates variant metadata; does not mutate photometry |
 | `design_calculate_external` | implemented | External horizontal illuminance calculation |
+| `facade_build_rgb_gldf` | implemented | Creates a new GLDF only inside the configured workspace |
+| `dialux_prepare_import_handoff` | implemented | Creates a new handoff manifest only inside the configured workspace |
 
-## Withheld file-writing and native write tools
+## Workspace-scoped file writes and planned native writes
 
-Existing file-writing handlers are not exposed to MCP until approval-token gating and
-output-path confinement are implemented:
+The GLDF builder and handoff-manifest generator are file writes, not native DIALux project
+writes. They are exposed through MCP and CLI but can create only new files inside
+`DIALUX_AI_WORKSPACE`; overwrites and out-of-workspace destinations are denied.
 
-- `facade_build_rgb_gldf` — writes a GLDF package.
-- `dialux_prepare_import_handoff` — writes an import manifest.
-
-These planned native write handlers intentionally return `CAPABILITY_UNSUPPORTED`:
+The following native DIALux write handlers remain planned and intentionally return
+`CAPABILITY_UNSUPPORTED`:
 
 - `dialux_create_project`
 - `dialux_create_room`
@@ -72,11 +74,11 @@ These planned native write handlers intentionally return `CAPABILITY_UNSUPPORTED
 ## Important limitations for the exterior project
 
 The repository can submit a supported local IES/LDT/GLDF/ULD photometry file through the
-native File > Import dialog (after confirmation), prepare external calculations from verified
+native File > Import dialog (when catalog-import opt-in is enabled), prepare external calculations from verified
 IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux
 accepted the photometry. The repository cannot yet create native DIALux calculation surfaces,
 place/aim luminaires in the active project, run the native calculation, or export/read back
-native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action.
+native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
 
 Adding MCP registration does not solve the observed viewport limitation (no UIA drag/drop or
 geometry patterns). A local, version-specific interactive test is still required before adding
@@ -90,8 +92,8 @@ native write actions.
 4. Invoke `dialux_list_capabilities`; confirm native write tools remain planned.
 5. On a disposable DIALux project only, verify status, version, dump, mode selection and
    open-copy behavior against the installed DIALux build.
-6. Do not enable native writes until each action has a unique control map, preconditions,
-   explicit approval, post-action read-back and rollback evidence.
+6. Do not enable native project writes until each action has a unique control map,
+   preconditions, post-action read-back and rollback evidence.
 
 ## Safety boundary
 

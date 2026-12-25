@@ -9,25 +9,25 @@ def test_every_exposed_handler_has_an_mcp_schema():
     exposed = {
         name
         for name, definition in REGISTRY.items()
-        if definition.handler is not None
-        and definition.status != "planned"
-        and definition.kind != "write"
+        if definition.handler is not None and definition.status != "planned"
     }
     assert exposed == set(TOOL_SCHEMAS)
 
 
-def test_planned_native_writes_and_file_writes_are_not_exposed():
+def test_planned_native_writes_are_not_exposed_but_scoped_file_writes_are():
     specs = {item["name"]: item for item in build_tool_specs()}
     unavailable = {
         name
         for name, definition in REGISTRY.items()
-        if definition.status == "planned" or definition.kind == "write"
+        if definition.status == "planned"
     }
     assert unavailable.isdisjoint(specs)
     assert specs["design_calculate_external"]["status"] == "implemented"
     assert specs["design_calculate_external"]["kind"] == "read"
     assert specs["dialux_open_working_copy"]["status"] == "partial"
     assert specs["dialux_import_luminaire_file"]["status"] == "partial"
+    assert specs["facade_build_rgb_gldf"]["kind"] == "write"
+    assert specs["dialux_prepare_import_handoff"]["kind"] == "write"
 
 
 def test_mcp_schemas_are_closed_objects():

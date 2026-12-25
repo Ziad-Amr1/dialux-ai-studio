@@ -610,7 +610,14 @@ def dispatch(name: str, arguments: dict[str, Any] | None = None, request_id: str
         result = _err("UNKNOWN_TOOL", f"tool not registered: {name}")
     else:
         try:
-            result = tool.handler(args)
+            from .execution_policy import ExecutionPolicyError, authorize_tool
+
+            authorized_args = authorize_tool(
+                name, args, status=tool.status, kind=tool.kind
+            )
+            result = tool.handler(authorized_args)
+        except ExecutionPolicyError as exc:
+            result = _err("EXECUTION_POLICY_BLOCKED", str(exc))
         except Exception as exc:  # pragma: no cover - defensive boundary
             result = _err("INTERNAL_ERROR", str(exc))
     result["request_id"] = request_id

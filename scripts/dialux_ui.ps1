@@ -11,7 +11,8 @@
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
-  It never edits/saves/imports/exports/calculates and never touches the original project.
+  Luminaire import is a separate opt-in catalog action. It never edits/saves the source
+  project; opening a project always requires a disposable working copy.
 
 .EXAMPLE
   powershell -NoProfile -File scripts\dialux_ui.ps1 -Action status
@@ -26,8 +27,7 @@ param(
   [string]$FilePath,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
-  [string]$WorkDir = (Join-Path $env:TEMP 'dialux-ai-open'),
-  [switch]$AllowOriginal,
+  [string]$WorkDir,
   [int]$MaxDepth = 6,
   [int]$MaxNodes = 1500,
   [int]$WaitSeconds = 60
@@ -120,13 +120,27 @@ try {
   if ($Action -eq 'open-copy') {
     if (-not $Evo) { throw 'open-copy requires -Evo <path>' }
     $src = (Resolve-Path -LiteralPath $Evo).Path
-    if ($src -match '[\\/]DIALux[\\/]Projects[\\/]' -and -not $AllowOriginal) {
-      throw 'refusing: source looks like a live DIALux project; pass a working copy or -AllowOriginal'
+    if (-not $env:DIALUX_AI_WORKSPACE) {
+      throw 'WORKSPACE_NOT_CONFIGURED: set DIALUX_AI_WORKSPACE before opening a working copy'
     }
-    New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+    if (-not $WorkDir) {
+      $WorkDir = Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies'
+    }
+    $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
+    $workPath = [System.IO.Path]::GetFullPath($WorkDir)
+    $workspacePrefix = $workspaceRoot
+    if (-not $workspacePrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+      $workspacePrefix += [System.IO.Path]::DirectorySeparatorChar
+    }
+    if (-not $workPath.Equals($workspaceRoot, [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not $workPath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      throw "WORKSPACE_PATH_DENIED: working-copy destination must stay inside $workspaceRoot"
+    }
+    New-Item -ItemType Directory -Force -Path $workPath | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-    $target = Join-Path $WorkDir ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
-    Copy-Item -LiteralPath $src -Destination $target -Force
+    $target = Join-Path $workPath ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
+    if (Test-Path -LiteralPath $target) { throw "WORKING_COPY_ALREADY_EXISTS: $target" }
+    Copy-Item -LiteralPath $src -Destination $target
     $before = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
     $after = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
     $proc = Start-Process -FilePath $target -PassThru
@@ -148,6 +162,9 @@ try {
     $result | ConvertTo-Json -Depth 6 -Compress
     exit 2
   }
+  if ($Action -eq 'import-luminaire' -and $ProcessId -eq 0 -and $procs.Count -gt 1) {
+    throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+  }
 
   if ($Action -eq 'dump') {
     $result.dump = Invoke-Dump $procs $MaxDepth $MaxNodes
@@ -164,7 +181,8 @@ try {
     if ($extension -notin @('.ies', '.ldt', '.gldf', '.uld', '.cib', '.ltl')) {
       throw "UNSUPPORTED_LUMINAIRE_FILE: $extension"
     }
-    $targetProcess = $procs | Select-Object -First 1
+    $targetProcess = $procs[0]
+    $result.ui_language = 'assumed-en'
     $windows = @(Get-ProcessWindows $targetProcess.Id)
     $fileMenu = Find-MenuItemByName $windows 'File'
     if ($null -eq $fileMenu) { throw 'FILE_MENU_NOT_FOUND' }
@@ -201,11 +219,18 @@ try {
       $fileNameEdit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($resolvedFile)
     } catch { throw "OPEN_DIALOG_SET_FILENAME_FAILED: $($_.Exception.Message)" }
 
-    $openButton = Find-ElementById @($dialogWindow) '1'
-    if ($null -eq $openButton -or
-        $openButton.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
-      throw 'OPEN_DIALOG_BUTTON_NOT_FOUND'
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    $buttons = $dialogWindow.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    $openButton = $null
+    foreach ($button in $buttons) {
+      if ($button.Current.IsEnabled -and
+          $button.Current.Name -match '^(Open|فتح|Öffnen|Abrir|Ouvrir)$') {
+        $openButton = $button
+        break
+      }
     }
+    if ($null -eq $openButton) { throw 'OPEN_DIALOG_BUTTON_NOT_FOUND' }
     Invoke-UIAElement $openButton
 
     $dialogClosed = $false

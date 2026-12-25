@@ -5,9 +5,9 @@ must execute inside the user's interactive desktop session; from an isolated age
 desktop the DIALux window is invisible and every action reports ``NOT_RUNNING``/no window.
 
 All actions are allow-listed here and in the PowerShell driver. ``open_copy`` always
-copies first and refuses to launch a live project under ``DIALux\\Projects`` unless the
-caller explicitly overrides. No arbitrary PowerShell is ever constructed: arguments are
-passed as a fixed argument vector, never interpolated into a command string.
+copies the selected source into the configured workspace and starts only that copy. No
+arbitrary PowerShell is ever constructed: arguments are passed as a fixed argument vector,
+never interpolated into a command string.
 """
 
 from __future__ import annotations
@@ -71,6 +71,8 @@ def run_action(
     timeout_s: float = 120.0,
 ) -> dict:
     """Run one allow-listed action and return its JSON result (never raises on ok=false)."""
+    if allow_original:
+        raise UiaError("allow_original is permanently disabled; use a disposable working copy")
     if sys.platform != "win32":
         raise UiaError("UI Automation is only available on Windows")
     if action not in ALLOWED_ACTIONS:
@@ -109,17 +111,11 @@ def run_action(
         source = Path(evo).expanduser().resolve()
         if not source.is_file():
             raise UiaError(f"not a file: {source}")
-        if _is_live_project(source) and not allow_original:
-            raise UiaError(
-                "refusing a live project under DIALux\\Projects; use a working copy "
-                "or allow_original=True"
-            )
+        # The PowerShell action copies this source to the confined workspace and opens
+        # only the copy; the original path is never passed to Start-Process.
         argv += ["-Evo", str(source)]
     if work_dir is not None:
         argv += ["-WorkDir", str(Path(work_dir).expanduser().resolve())]
-    if allow_original:
-        argv += ["-AllowOriginal"]
-
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv
             argv,

@@ -2,7 +2,7 @@
 
 AI automation and MCP integration layer for **DIALux evo** — *pre-alpha; local lighting tools and stdio MCP server.*
 
-> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import after confirmation. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
+> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import when the local catalog-import policy is enabled. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
 
 ## Target
@@ -34,8 +34,11 @@ python scripts/run_dialux_mcp.py
 
 For development and tests, install `python -m pip install -e ".[dev]"`.
 
-The server uses stdio. It exposes only non-planned, non-file-writing registry handlers.
-File-writing tools remain withheld until approval-token gating and path confinement are added.
+The server uses stdio. Read-only and session actions run automatically. File-writing tools are
+available through the shared dispatcher only when their outputs are new files inside the
+configured `DIALUX_AI_WORKSPACE`. The original-project override is disabled. Set the workspace
+before using generated-file or working-copy tools; DIALux launch and global catalog import
+remain opt-in local actions.
 
 ## CLI
 After installation with `pip install -e .`:
@@ -55,7 +58,8 @@ python scripts/run_dialux_mcp.py                  # stdio MCP server
 dialux-ai call dialux_import_luminaire_file --arguments-file import-luminaire.json
 # MCP: bim_inspect_ifc_materials / bim_propose_material_plan inspect IFC materials
 # MCP: dialux_evo_version checks the running DIALux build (read-only)
-# Luminaire import JSON requires file_path + user_confirmed=true; process_id is optional.
+# File-writing tools require DIALUX_AI_WORKSPACE; outputs must be new files inside it.
+# Luminaire import requires DIALUX_AI_ALLOW_CATALOG_IMPORT=1; set process_id if multiple DIALux instances run.
 # Inspect IFC materials and current explicit reflectance values (read-only)
 python scripts/dialux_ai.py call bim_inspect_ifc_materials --arguments '{\"ifc_path\": \"C:/projects/model.ifc\"}'
 # Produce an approval-only material/reflectance proposal (no changes are applied)
