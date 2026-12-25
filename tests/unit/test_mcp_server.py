@@ -27,6 +27,7 @@ def test_planned_native_writes_and_file_writes_are_not_exposed():
     assert specs["design_calculate_external"]["status"] == "implemented"
     assert specs["design_calculate_external"]["kind"] == "read"
     assert specs["dialux_open_working_copy"]["status"] == "partial"
+    assert specs["dialux_import_luminaire_file"]["status"] == "partial"
 
 
 def test_mcp_schemas_are_closed_objects():
