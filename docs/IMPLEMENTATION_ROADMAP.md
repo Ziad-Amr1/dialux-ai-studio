@@ -13,7 +13,7 @@ Current position: **Phase 0 complete; Phase 1 static investigation complete (202
 
 ## Phase 1 — Feasibility & investigation (static part ✅ done 2026-12-13; experiments pending)
 Done (see `docs/reports/`): licence review, open-source review (read-only), local ecosystem review, static interchange/.NET/UIA analysis, strategy comparison, ADR-0002/0003.
-Remaining, all non-destructive, on user-made disposable projects (user action needed):
+Remaining, all non-destructive, on user-made disposable projects (user action needed; see docs/OWNER_RUN_EXPERIMENTS_E002_E003.md):
 - **E-002** UIA tree dump of a running DIALux (`scripts/uia_dump.ps1`, read-only) — proves detection, window/menu discovery, AutomationId availability.
 - **E-003** Launch via file association / `DIALux_x64.exe "<copy>.evo"`; record dialogs, timing, window title/dirty flag.
 - **E-004** STF save → load round-trip (no format spec assumed; record what survives).
