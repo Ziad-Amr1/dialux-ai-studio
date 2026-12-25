@@ -11,7 +11,8 @@
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
-    select-tool  select one captured, allow-listed tool tab (session UI only)\n    calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
+    select-tool  select one captured, allow-listed tool tab (session UI only)
+    calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
 
@@ -25,7 +26,8 @@ param(
   [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
-  [string]$FilePath,\n  [ValidateSet('IfcTool','SpaceTool','RoomElementTool','MaterialTool','LuminaireArrangementTool','LampTool','LightSceneTool','DwgExportTool','IfcExportTool')][string]$ToolId,
+  [string]$FilePath,
+  [ValidateSet('IfcTool','SpaceTool','RoomElementTool','MaterialTool','LuminaireArrangementTool','LampTool','LightSceneTool','DwgExportTool','IfcExportTool')][string]$ToolId,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
   [string]$WorkDir,
