@@ -67,12 +67,21 @@ def test_cmd_call_handles_missing_argument_file(tmp_path, capsys):
 
 
 def test_cmd_call_expected_dispatch_failure_is_json(capsys):
-    code = cmd_call(_args(name="design_propose_layout", arguments="{}"))
+    arguments = '{"area": {"width_m": 2, "length_m": 2}, "strategy": "exterior_street"}'
+    code = cmd_call(_args(name="design_propose_layout", arguments=arguments))
     captured = capsys.readouterr()
     assert code == 1
     payload = json.loads(captured.out)
     assert payload["ok"] is False
-    assert payload["error"]["code"] == "INVALID_ARGUMENTS"
+    assert payload["error"]["code"] == "LAYOUT_ERROR"
+
+
+
+def test_cmd_call_validates_schema_before_dispatch(capsys):
+    code = cmd_call(_args(name="catalog_load_local", arguments="{}"))
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "invalid arguments for catalog_load_local" in captured.err
 
 
 def test_cmd_call_success(monkeypatch, capsys):
