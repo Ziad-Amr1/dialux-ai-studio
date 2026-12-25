@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from argparse import Namespace
 
-from dialux_cli import _tool_catalog, cmd_call
 import dialux_mcp
+from dialux_cli import _tool_catalog, cmd_call
 from dialux_project.report_pdf import Luminaire, Room
 
 
