@@ -346,6 +346,16 @@ def cmd_call(args) -> int:
     if not isinstance(arguments, dict):
         print("error: tool arguments must be a JSON object", file=sys.stderr)
         return 2
+    from jsonschema import ValidationError, validate
+    from dialux_mcp.tool_schemas import TOOL_SCHEMAS
+
+    schema = TOOL_SCHEMAS.get(args.name)
+    if schema is not None:
+        try:
+            validate(instance=arguments, schema=schema)
+        except ValidationError as exc:
+            print(f"error: invalid arguments for {args.name}: {exc.message}", file=sys.stderr)
+            return 2
     try:
         result = dispatch(args.name, arguments)
     except Exception as exc:
