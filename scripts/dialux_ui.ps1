@@ -544,7 +544,7 @@ try {
     $copyPath = [System.IO.Path]::GetFullPath($openPath)
     $copyPrefix = $copyRoot
     if (-not $copyPrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
-      $copyPrefix += [string][System.IO.Path]::DirectorySeparatorChar
+      $copyPrefix += [System.IO.Path]::DirectorySeparatorChar
     }
     if (-not $copyPath.StartsWith($copyPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
         -not (Test-Path -LiteralPath $copyPath -PathType Leaf)) {
@@ -560,39 +560,87 @@ try {
     }
     if (-not $buttons[0].Current.IsEnabled) { throw 'CALCULATION_BUTTON_DISABLED' }
 
+    $labels = @(Find-ElementsById @($buttons[0]) 'CalculationCommandText')
+    if ($labels.Count -ne 1) {
+      throw "CALCULATION_LABEL_NOT_UNIQUE: found $($labels.Count)"
+    }
+    $calculationLabel = $labels[0]
+    if ($calculationLabel.Current.ControlType -ne [System.Windows.Automation.ControlType]::Text) {
+      throw 'CALCULATION_LABEL_WRONG_CONTROL_TYPE'
+    }
+    $labelBefore = [string]$calculationLabel.Current.Name
+    $labelDuring = $null
+    $labelAfter = $null
+
     Invoke-UIAElement $buttons[0]
     $startedSignal = $false
     $idleSignal = $false
+    $labelTransitionObserved = $false
     $observedEnabled = $null
     $watchStart = Get-Date
     $startDeadline = $watchStart.AddSeconds([Math]::Min(10, $WaitSeconds))
     while ((Get-Date) -lt $startDeadline) {
-      try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
-      if ($observedEnabled -eq $false) { $startedSignal = $true; break }
+      try {
+        $observedEnabled = [bool]$buttons[0].Current.IsEnabled
+        $labelDuring = [string]$calculationLabel.Current.Name
+      } catch {
+        $observedEnabled = $null
+        $labelDuring = $null
+      }
+      if ($null -ne $labelDuring -and $labelDuring -ne $labelBefore) {
+        $labelTransitionObserved = $true
+      }
+      if ($labelDuring -match '(?i)cancel calculation' -or
+          $labelTransitionObserved -or $observedEnabled -eq $false) {
+        $startedSignal = $true
+        break
+      }
       Start-Sleep -Milliseconds 250
     }
 
     if ($startedSignal) {
       $idleDeadline = (Get-Date).AddSeconds($WaitSeconds)
       while ((Get-Date) -lt $idleDeadline) {
-        try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
-        if ($observedEnabled -eq $true) { $idleSignal = $true; break }
+        try {
+          $observedEnabled = [bool]$buttons[0].Current.IsEnabled
+          $labelAfter = [string]$calculationLabel.Current.Name
+        } catch {
+          $observedEnabled = $null
+          $labelAfter = $null
+        }
+        if ($observedEnabled -eq $true -and
+            $null -ne $labelAfter -and
+            $labelAfter -notmatch '(?i)cancel calculation') {
+          $idleSignal = $true
+          break
+        }
         Start-Sleep -Milliseconds 500
       }
     } else {
-      try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
+      try {
+        $observedEnabled = [bool]$buttons[0].Current.IsEnabled
+        $labelAfter = [string]$calculationLabel.Current.Name
+      } catch {
+        $observedEnabled = $null
+        $labelAfter = $null
+      }
     }
 
     $status = 'invoked_but_lifecycle_not_observed'
     if ($startedSignal -and $idleSignal) {
-      $status = 'button_disabled_then_reenabled'
+      $status = 'calculation_label_and_button_returned_to_idle'
     } elseif ($startedSignal) {
-      $status = 'button_still_disabled_or_unreadable_at_timeout'
+      $status = 'calculation_started_signal_observed_but_idle_not_observed'
     }
     $result.calculation = @{
       process_id = $target.Id
       working_copy = $copyPath
       button_automation_id = 'CommonCalculationButton'
+      label_automation_id = 'CalculationCommandText'
+      button_label_before = $labelBefore
+      button_label_during = $labelDuring
+      button_label_after = $labelAfter
+      label_transition_observed = $labelTransitionObserved
       pre_invoke_enabled = $true
       post_observed_enabled = $observedEnabled
       start_signal_observed = $startedSignal
@@ -601,10 +649,10 @@ try {
       status = $status
       completion_verified = $false
       native_result_readback_required = $true
-      note = 'A disabled-to-enabled button cycle is only a UI lifecycle signal. It does not prove successful completion or validate native lighting results.'
+      note = 'DIALux documents a Cancel calculation label during calculation. A label/button return-to-idle cycle is only a UI lifecycle signal and does not prove successful results.'
     }
     $result.ok = $true
-    $result | ConvertTo-Json -Depth 6 -Compress
+    $result | ConvertTo-Json -Depth 8 -Compress
     exit 0
   }
 
