@@ -186,3 +186,13 @@ def test_project_tree_inspection_is_a_read_only_action(fake_env):
     assert argv[argv.index("-Action") + 1] == "inspect-project-tree"
     assert argv[argv.index("-ProcessId") + 1] == "31128"
     assert "-ToolActionId" not in argv
+
+
+def test_import_menu_inspection_is_read_only(fake_env):
+    result = client.inspect_import_menu(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-import-menu"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-import-menu"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-FilePath" not in argv
