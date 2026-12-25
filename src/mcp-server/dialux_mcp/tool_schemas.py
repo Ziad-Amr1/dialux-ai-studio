@@ -1,7 +1,7 @@
 """JSON schemas for the executable MCP surface.
 
-Keep this map in lockstep with the handler registry. Planned native writes and file-writing
-handlers are intentionally withheld until a verified approval-token workflow exists.
+Keep this map in lockstep with the handler registry. File writes are exposed only through
+the shared dispatcher, which confines new outputs to DIALUX_AI_WORKSPACE.
 """
 from __future__ import annotations
 
@@ -213,15 +213,48 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         },
         ("width_m", "length_m", "luminaires"),
     ),
+    "facade_build_rgb_gldf": _object(
+        {
+            "output_path": _string(),
+            "manufacturer": _string(),
+            "product_number": _string(),
+            "product_name": _string(),
+            "rated_input_power_w": _number(0.000001),
+            "description": _string(),
+            "channels": {
+                "type": "array",
+                "minItems": 3,
+                "items": _object(
+                    {
+                        "name": _string(),
+                        "photometry_path": _string(),
+                        "spectrum_path": _string(),
+                        "rated_luminous_flux_lm": _number(0.000001),
+                    },
+                    ("name", "photometry_path", "spectrum_path", "rated_luminous_flux_lm"),
+                ),
+            },
+        },
+        ("output_path", "manufacturer", "product_number", "product_name",
+         "rated_input_power_w", "channels"),
+    ),
+    "dialux_prepare_import_handoff": _object(
+        {
+            "ifc_path": _string(),
+            "gldf_paths": {"type": "array", "items": _string()},
+            "output_manifest_path": _string(),
+        },
+        ("ifc_path", "output_manifest_path"),
+    ),
 }
 
 
 def build_tool_specs() -> list[dict[str, Any]]:
-    """Return callable non-file-writing registry entries with JSON input schemas."""
+    """Return callable registry entries; dispatch applies the execution policy to writes."""
     executable = {
         name: tool
         for name, tool in REGISTRY.items()
-        if tool.handler is not None and tool.status != "planned" and tool.kind != "write"
+        if tool.handler is not None and tool.status != "planned"
     }
     missing = sorted(set(executable) - set(TOOL_SCHEMAS))
     stale = sorted(set(TOOL_SCHEMAS) - set(executable))
