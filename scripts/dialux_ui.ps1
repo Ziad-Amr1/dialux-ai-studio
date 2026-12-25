@@ -120,9 +120,6 @@ try {
   if ($Action -eq 'open-copy') {
     if (-not $Evo) { throw 'open-copy requires -Evo <path>' }
     $src = (Resolve-Path -LiteralPath $Evo).Path
-    if ($src -match '[\\/]DIALux[\\/]Projects[\\/]') {
-      throw 'refusing: source looks like a live DIALux project; pass a separate working copy'
-    }
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
     $target = Join-Path $WorkDir ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
