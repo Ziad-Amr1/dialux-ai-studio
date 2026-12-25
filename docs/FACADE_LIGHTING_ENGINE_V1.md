@@ -165,6 +165,9 @@ MCP tools:
 - `dialux_select_mode`: selects an allow-listed DIALux mode after confirmation.
 - `dialux_select_tool`: selects one of the owner-captured tool tabs by exact AutomationId, requiring a unique enabled TabItem and selected-state read-back. This changes session UI context only; it does not edit project data.
 - `dialux_invoke_tool_action`: invokes an exact owner-captured draw/space/report command only under its selected parent tool and a local opt-in. Geometry commands only arm DIALux's draw mode; viewport gesture/object verification is not automated.
+- `dialux_inspect_project_tree`: reads visible tree nodes after ProjectTreeTool is selected; filters/collapsed groups limit completeness.
+- `dialux_inspect_active_luminaire`: reads visible active-luminaire identity and technical metadata from LuminaireArrangementTool; it does not identify a placed instance.
+- `dialux_inspect_import_menu`: expands File > Import and lists options without starting an import.
 - `dialux_ui_status`: reads process/window status from the current interactive Windows session.
 - `dialux_ui_dump`: captures a bounded, read-only UI control tree so a Calculate-button action can be designed from the exact installed build rather than guessed.
 - `dialux_read_native_report`: parses a PDF exported by DIALux evo and preserves native-report provenance.
