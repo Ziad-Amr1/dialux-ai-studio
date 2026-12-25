@@ -10,6 +10,7 @@ from .client import (
     open_copy,
     run_action,
     select_mode,
+    select_tool,
     status,
     version,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "open_copy",
     "run_action",
     "select_mode",
+    "select_tool",
     "status",
     "version",
 ]
