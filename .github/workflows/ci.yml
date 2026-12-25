@@ -20,6 +20,10 @@ jobs:
           cache: pip
       - name: Install package and development tools
         run: python -m pip install -e ".[dev]"
+      - name: Verify installed CLI entry point
+        run: |
+          dialux-ai --help
+          dialux-ai tools
       - name: Ruff
         run: python -m ruff check scripts src tests
       - name: Compile Python sources
