@@ -152,3 +152,27 @@ def test_calculation_wait_is_bounded_and_passed_to_power_shell(fake_env):
 def test_calculation_wait_rejects_unbounded_values(fake_env):
     with pytest.raises(client.UiaError, match="between 1 and 600"):
         client.calculate(wait_seconds=601)
+
+
+def test_invoke_tool_action_passes_only_an_owner_captured_pair(fake_env):
+    result = client.invoke_tool_action(
+        "LuminaireArrangementTool",
+        "aid_DrawPoint",
+        process_id=31128,
+        wait_seconds=45,
+    )
+
+    assert result == {"ok": True, "action": "invoke-tool-action"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "invoke-tool-action"
+    assert argv[argv.index("-ToolId") + 1] == "LuminaireArrangementTool"
+    assert argv[argv.index("-ToolActionId") + 1] == "aid_DrawPoint"
+    assert argv[argv.index("-WaitSeconds") + 1] == "45"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_invoke_tool_action_rejects_cross_tool_or_unverified_pairs(fake_env):
+    with pytest.raises(client.UiaError, match="not allow-listed"):
+        client.invoke_tool_action("SpaceTool", "aid_DrawPoint")
+    with pytest.raises(client.UiaError, match="approved actions"):
+        client.invoke_tool_action("IfcExportTool", "aid_ExportIfc")
