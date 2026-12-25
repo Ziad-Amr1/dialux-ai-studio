@@ -121,3 +121,13 @@ The calculation watcher now observes both `CommonCalculationButton.IsEnabled` an
 ### IFC import wizard discovery
 
 Added `dialux_inspect_import_menu` to expand File > Import and list the visible menu items without selecting one. This captures the real import format IDs for the installed evo 14.1 UI. The IFC wizard still needs focused captures of its file-selection step, import method/reflectance step and Finish button. The final Finish/commit action remains gated until all preconditions and post-import tree/object read-back can be verified.
+
+
+### Native read-only verification tools
+
+Added three read-only discovery/verification helpers to bridge the gap between armed UI commands and native project evidence:
+- `dialux_inspect_project_tree`: visible node snapshot with filter/collapse warnings, useful after manual placement.
+- `dialux_inspect_active_luminaire`: reads active/catalog luminaire identity and technical fields, without claiming scene insertion.
+- `dialux_inspect_import_menu`: lists visible File > Import options to guide the next IFC wizard mapping step.
+
+The native calculation watcher now also records the documented `CalculationCommandText` transition to “Cancel calculation” while active. It remains a lifecycle signal only; a native report/result read-back is still required.
