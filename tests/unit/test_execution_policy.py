@@ -21,6 +21,20 @@ def test_read_and_session_actions_need_no_confirmation(monkeypatch):
     }
 
 
+
+
+def test_workspace_cannot_be_the_live_dialux_projects_folder(tmp_path, monkeypatch):
+    live_projects = tmp_path / "DIALux" / "Projects" / "AI-Scratch"
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(live_projects))
+    with pytest.raises(ExecutionPolicyError, match="live DIALux Projects"):
+        authorize_tool(
+            "facade_build_rgb_gldf",
+            {"output_path": str(live_projects / "new.gldf")},
+            status="implemented",
+            kind="write",
+        )
+
+
 def test_open_working_copy_uses_default_workspace_subfolder(tmp_path, monkeypatch):
     monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path / "scratch"))
     result = authorize_tool(
