@@ -318,7 +318,7 @@ def run_dialux_calculation(
     process_id: int | None = None,
     wait_seconds: int = 30,
 ) -> dict[str, Any]:
-    """Invoke native calculation and observe button state; this does not verify results."""
+    """Invoke native calculation and observe button/label state; this does not verify results."""
     if not user_confirmed:
         raise DialuxBridgeError("user_confirmed=true is required before calculating")
     if (
@@ -343,8 +343,9 @@ def run_dialux_calculation(
     calculation.setdefault("completion_verified", False)
     calculation.setdefault("native_result_readback_required", True)
     calculation["next_step"] = (
-        "Verify native results in DIALux and export the native report; button state alone "
-        "does not prove calculation success."
+        "Verify native results in DIALux and export the native report. The observed "
+        "CalculationCommandText/Calculate-button return-to-idle cycle is only a UI "
+        "lifecycle signal, not proof of successful calculation."
     )
     return calculation
 
