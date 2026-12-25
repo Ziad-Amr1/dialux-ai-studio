@@ -190,3 +190,85 @@ def test_dialux_luminaire_import_is_denied_without_catalog_opt_in(monkeypatch):
     )
     assert result["ok"] is False
     assert result["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
+
+
+def test_facade_layout_proposal_tool_generates_external_placements(tmp_path):
+    ies_path = tmp_path / "wall-washer.ies"
+    ies_path.write_text(IES_FACADE, encoding="utf-8")
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["design_propose_facade_layout"]["status"] == "implemented"
+    result = dispatch(
+        "design_propose_facade_layout",
+        {
+            "facade": {"width_m": 1, "height_m": 1, "grid_spacing_m": 1},
+            "ies_path": str(ies_path),
+            "luminaire_type": "wall_washer",
+            "count": 1,
+            "setback_m": 2,
+            "mounting_height_m": 0.5,
+            "aim_height_m": 0.5,
+            "margin_m": 0.1,
+        },
+    )
+    assert result["ok"] is True
+    assert result["provenance"] == "external-facade-layout-proposal"
+    assert result["data"]["native_dialux"] is False
+    assert len(result["data"]["placements"]) == 1
+    assert result["data"]["placements"][0]["position_m"]["x"] == 2
+
+
+def test_facade_optimizer_tool_adjusts_only_external_aim_points(tmp_path):
+    ies_path = tmp_path / "wall-washer.ies"
+    ies_path.write_text(IES_FACADE, encoding="utf-8")
+    base = {
+        "facade": {"width_m": 1, "height_m": 1, "grid_spacing_m": 1},
+        "luminaires": [
+            {
+                "ies_path": str(ies_path),
+                "luminaire_type": "wall_washer",
+                "x_m": 2,
+                "y_m": 0,
+                "z_m": 0.5,
+                "aim_x_m": 0,
+                "aim_y_m": 0,
+                "aim_z_m": 0.5,
+            }
+        ],
+    }
+    baseline = dispatch("design_calculate_facade", base)
+    assert baseline["ok"] is True
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["design_optimize_facade"]["status"] == "implemented"
+    optimized = dispatch(
+        "design_optimize_facade",
+        {
+            **base,
+            "target_average_lux": baseline["data"]["average_vertical_lux"],
+            "minimum_uniformity_u0": 1.0,
+            "max_iterations": 2,
+            "aim_step_m": 0.5,
+        },
+    )
+    assert optimized["ok"] is True
+    assert optimized["provenance"] == "external-facade-optimization"
+    assert optimized["data"]["optimization_scope"] == "aim_points_only"
+    assert optimized["data"]["final"]["all_targets_met"] is True
+    assert optimized["data"]["native_dialux"] is False
+
+
+def test_dialux_select_tool_is_session_only_and_uses_allow_list(monkeypatch):
+    from dialux_mcp import handlers
+
+    seen = {}
+    def fake_select(**kwargs):
+        seen.update(kwargs)
+        return {"status": "tool_selected", "automation_id": kwargs["tool_id"]}
+
+    monkeypatch.setattr(handlers, "select_dialux_tool", fake_select)
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_select_tool"]["status"] == "partial"
+    result = dispatch("dialux_select_tool", {"tool_id": "LuminaireArrangementTool"})
+    assert result["ok"] is True
+    assert seen["tool_id"] == "LuminaireArrangementTool"
+    assert seen["user_confirmed"] is True
+    assert result["provenance"] == "local-user-session-ui-automation"
