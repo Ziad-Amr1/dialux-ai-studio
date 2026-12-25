@@ -199,14 +199,14 @@ try {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $target = $procs[0]
     $windows = @(Get-ProcessWindows $target.Id)
-    $tabs = @(Find-ElementsById $windows 'ProjectTreeTool')
+    $tabCandidates = @(Find-ElementsById $windows 'ProjectTreeTool')
+    $tabs = @($tabCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::TabItem
+    })
     if ($tabs.Count -ne 1) {
-      throw "PROJECT_TREE_TAB_NOT_UNIQUE: found $($tabs.Count)"
+      throw "PROJECT_TREE_TAB_NOT_UNIQUE: found $($tabs.Count) TabItem controls"
     }
     $treeTab = $tabs[0]
-    if ($treeTab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem) {
-      throw 'PROJECT_TREE_TAB_WRONG_CONTROL_TYPE'
-    }
     if (-not $treeTab.Current.IsEnabled) { throw 'PROJECT_TREE_TAB_DISABLED' }
     $selection = $null
     if (-not $treeTab.TryGetCurrentPattern(
@@ -349,8 +349,13 @@ try {
     if ($procs.Count -ne 1) { throw "DIALUX_PROCESS_NOT_UNIQUE: found $($procs.Count)" }
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $windows = @(Get-ProcessWindows $procs[0].Id)
-    $toolMatches = @(Find-ElementsById $windows $ToolId)
-    if ($toolMatches.Count -ne 1) { throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($toolMatches.Count) controls" }
+    $toolCandidates = @(Find-ElementsById $windows $ToolId)
+    $toolMatches = @($toolCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::TabItem
+    })
+    if ($toolMatches.Count -ne 1) {
+      throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($toolMatches.Count) TabItem controls"
+    }
     $toolTab = $toolMatches[0]
     if ($toolTab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem) {
       throw "TOOL_TAB_WRONG_CONTROL_TYPE: $ToolId"
