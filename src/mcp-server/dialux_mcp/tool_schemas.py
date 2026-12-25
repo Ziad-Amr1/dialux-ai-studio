@@ -141,7 +141,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "Absolute path to a local .ies, .ldt, .gldf, .uld, .cib or .ltl file."
             ),
             "process_id": _integer(1),
-         },
+        },
         ("file_path",),
     ),
     "dialux_select_mode": _object(
@@ -157,7 +157,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                     "OutputMode",
                 ],
             },
-         },
+        },
         ("mode",),
     ),
     "dialux_ui_status": _object(),
