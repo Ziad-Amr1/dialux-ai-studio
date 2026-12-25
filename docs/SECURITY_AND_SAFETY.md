@@ -7,6 +7,7 @@ The same policy runs inside `dialux_mcp.handlers.dispatch`, so MCP calls and
 
 - **Read-only tools:** automatic.
 - **Session-only UI selection:** mode and captured tool-tab selection are automatic; they change the active UI context, not project data. Tool tabs are selected only by exact allow-listed AutomationIds and must be uniquely found and read back as selected.
+- **Native UI command arming:** denied unless `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1`; additionally requires DIALux evo 14.1 build 5.14.1.2, one process, a full active-document path inside `DIALUX_AI_WORKSPACE/working-copies`, the intended tab already selected, and one unique enabled allow-listed descendant button. Draw commands only arm an interaction mode; they do not place geometry or verify a created object. The report command renders a preview and checks viewer/Print readiness; it does not save a PDF.
 - **Working-copy creation/opening:** automatic after `DIALUX_AI_WORKSPACE` is configured. The source is copied; the destination must remain inside the workspace.
 - **Generated files:** automatic only when the destination is a new file inside the workspace. Existing files are never overwritten.
 - **Lighting plans:** external JSON files, written only as new files inside the workspace.
@@ -36,10 +37,10 @@ These are intentionally separate from normal workspace automation:
 $env:DIALUX_AI_ALLOW_LAUNCH = "1"
 $env:DIALUX_AI_ALLOW_CATALOG_IMPORT = "1"
 $env:DIALUX_AI_ALLOW_CALCULATION = "1"
+$env:DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS = "1"
 ```
 
-Only set the relevant variable when you intentionally want that persistent application
-action enabled for the current process environment. Luminaire import modifies the DIALux
+Only set the relevant variable when you intentionally want that action enabled for the current process environment. Native UI actions are armed only on disposable workspace copies; the viewport gesture remains a separate user action. Luminaire import modifies the DIALux
 application catalog, not just the disposable EVO project. If multiple DIALux instances are
 running, import requires an explicit `process_id`; it never silently picks the first one.
 
@@ -50,6 +51,8 @@ running, import requires an explicit `process_id`; it never silently picks the f
 - The import dialog button is located by a scoped button-control fallback if its legacy
   AutomationId is unavailable. The result records `ui_language: assumed-en` because menu
   names are still English-first.
+- Native UI command IDs are paired to exact parent tool IDs in the Python and PowerShell allow-lists. No free-form AutomationId invocation is exposed.
+- The command bridge does not send mouse clicks or guessed coordinates into the opaque 3D viewport.
 - A closed import dialog is not evidence that DIALux accepted a luminaire.
 - File outputs are confined and non-overwriting, but there is not yet a general backup,
   rollback, dry-run diff, or tamper-evident audit log.
