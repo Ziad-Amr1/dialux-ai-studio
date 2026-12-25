@@ -2,7 +2,7 @@
 
 AI automation and MCP integration layer for **DIALux evo** — *pre-alpha; local lighting tools and stdio MCP server.*
 
-> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import when the local catalog-import policy is enabled. It can create and edit external lighting plans (place, move, rotate, aim), and has an opt-in, not yet verified trigger for the native calculation button. It does not yet create native calculation surfaces, place or aim luminaires in the DIALux 3D scene, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
+> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external horizontal and facade calculations, facade layout proposals, bounded external aim-point optimization, editable external lighting plans, IFC material inspection and native PDF report parsing. Its UIA bridge can inspect DIALux, select captured allow-listed tool tabs, open a disposable working copy and submit a local photometry file through File > Import when catalog-import is enabled. An opt-in native calculation action can press the uniquely identified calculation button on an exact-path-verified working copy and observe a possible disabled-to-enabled button lifecycle; this does **not** verify successful calculation or native result values. It still cannot place or aim luminaires in the DIALux 3D scene, create native calculation surfaces, or export native reports automatically.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
 
 ## Target
@@ -67,11 +67,13 @@ python scripts/dialux_ai.py call bim_propose_material_plan --arguments-file mate
 ```
 
 Lighting-engine scope: local photometry catalog, tagged requirements, interior/exterior
-placement **proposals**, and an external facade vertical-illuminance engine. RGB GLDF packages
-require measured channel photometries and SPDs. The supported DIALux handoff uses IFC/GLDF
-file exchange plus guarded local UI actions; calculation execution remains manual and native
-DIALux report PDFs are read back with provenance. Results are never mislabelled as native
-DIALux calculations.
+placement proposals, facade layout generation, external facade vertical-illuminance
+calculation, and bounded facade aim-point optimization against explicit targets. The facade
+optimizer changes aim points only; it does not change fixture positions or write to DIALux.
+RGB GLDF packages require measured channel photometries and SPDs. The supported DIALux
+handoff uses IFC/GLDF file exchange plus guarded local UI actions. Native calculation-button
+invocation is opt-in and reports only the UI lifecycle signal; result verification still
+requires the native DIALux report. Results are never mislabelled as native DIALux calculations.
 
 ## Reproduce the environment audit (read-only)
 ```powershell
