@@ -216,3 +216,12 @@ def test_report_save_menu_inspection_is_read_only(fake_env):
     assert argv[argv.index("-Action") + 1] == "inspect-report-save-menu"
     assert argv[argv.index("-ProcessId") + 1] == "31128"
     assert "-FilePath" not in argv
+
+
+def test_report_save_menu_action_is_in_the_client_allow_list(fake_env):
+    result = client.inspect_report_save_menu(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-report-save-menu"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-report-save-menu"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
