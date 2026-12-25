@@ -85,7 +85,7 @@ This update records the implemented repository work without rewriting the earlie
 
 | Stage | Implemented in the current feature branch | Remaining acceptance gate |
 |---|---|---|
-| 1. Native UI control | Added `dialux_select_tool` plus `dialux_invoke_tool_action`: exact allow-listed tool/action pairs, unique enabled TabItem, selected-state check, unique enabled descendant Button and exact build/path checks. | Owner-run on a disposable copy: arm a Space or LuminaireArrangement command, perform a small viewport gesture manually, and verify the new object in Project Tree. The agent still does not generate viewport coordinates or perform the gesture. |
+| 1. Native UI control | Added `dialux_select_tool` plus `dialux_invoke_tool_action`: exact allow-listed tool/action pairs, unique enabled TabItem, selected-state check, unique enabled descendant Button and exact build/path checks. | Owner-run on a disposable copy: arm a Space or LuminaireArrangement command, perform a small viewport gesture manually, and verify the new object in Project Tree. The agent still does not generate viewport coordinates or perform the gesture. Added `dialux_inspect_project_tree` to read visible nodes after the owner completes the gesture; filters/collapsed groups must be accounted for. |
 | 2. Facade design workflow | Added `design_propose_facade_layout`: explicit facade row positions/aim points plus external vertical illuminance evaluation using user-supplied Type-C IES photometry. | Validate against real vendor asymmetric IES files and facade orientation/C0 conventions. No fixture is inserted into the DIALux model. |
 | 3. Native calculation | Hardened `dialux_run_calculation`: opt-in, exact executable build, one process, exact active document path inside the workspace working-copies folder, unique enabled Calculate button, bounded button lifecycle observation. | Owner-run test on a disposable copy; confirm actual calculation completion, export a native PDF, parse and validate native values. Button state alone is not completion evidence. |
 | 4. Iteration | Added `design_optimize_facade`: bounded coordinate search over aim points against external average illuminance, U0 and hotspot targets. | Validate external results against a native DIALux calculation/report. A native calculate → native result read-back → native scene update loop is not implemented. |
@@ -109,3 +109,10 @@ Added `dialux_invoke_tool_action` using only exact pairs observed in the owner-p
 - OutputTreeTool: native report render command.
 
 Every action requires the local `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in, exact build `5.14.1.2`, exactly one DIALux process, the active project path under `DIALUX_AI_WORKSPACE/working-copies`, a selected parent tab and a unique enabled descendant button. The action is not a generic clicker. Native draw commands only arm DIALux's tool mode; a human viewport gesture and native object read-back are still acceptance gates. Report rendering checks the viewer and Print button but does not save a PDF.
+
+
+### Native read-back increment
+
+Added `dialux_inspect_project_tree`, a read-only UIA query that requires the selected `ProjectTreeTool` and returns currently visible list items plus expansion and filter indicators. This can provide evidence that a user-completed Space/luminaire viewport gesture created a visible native item. It intentionally does not claim completeness for collapsed or filtered trees and does not return trustworthy 3D coordinates.
+
+The calculation watcher now observes both `CommonCalculationButton.IsEnabled` and the child `CalculationCommandText` value. DIALux documents that this button changes to “Cancel calculation” during calculation. The watcher records a bounded start/idle cycle but continues to emit `completion_verified=false`; the native result report remains the source of result read-back.
