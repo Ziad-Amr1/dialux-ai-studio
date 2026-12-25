@@ -23,6 +23,7 @@ ALLOWED_ACTIONS = frozenset(
         "status", "version", "modes", "dump", "select-mode", "select-tool",
         "open-copy", "import-luminaire", "calculate", "invoke-tool-action",
         "inspect-project-tree", "inspect-import-menu", "inspect-active-luminaire",
+        "inspect-report-save-menu",
     }
 )
 DIALUX_TOOL_IDS = frozenset(
