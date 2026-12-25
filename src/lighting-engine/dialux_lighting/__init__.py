@@ -32,9 +32,9 @@ from .dialux_bridge import (
     open_dialux_working_copy,
     prepare_dialux_import_handoff,
     run_dialux_calculation,
+    invoke_dialux_tool_action,
     select_dialux_mode,
     select_dialux_tool,
-    invoke_dialux_tool_action,
 )
 from .facade import (
     FacadeGeometry,
