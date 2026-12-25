@@ -22,7 +22,7 @@ ALLOWED_ACTIONS = frozenset(
     {
         "status", "version", "modes", "dump", "select-mode", "select-tool",
         "open-copy", "import-luminaire", "calculate", "invoke-tool-action",
-        "inspect-project-tree", "inspect-import-menu",
+        "inspect-project-tree", "inspect-import-menu", "inspect-active-luminaire",
     }
 )
 DIALUX_TOOL_IDS = frozenset(
@@ -281,3 +281,8 @@ def inspect_project_tree(**kwargs) -> dict:
 def inspect_import_menu(**kwargs) -> dict:
     """Expand File > Import and list visible import options without selecting one."""
     return run_action("inspect-import-menu", **kwargs)
+
+
+def inspect_active_luminaire(**kwargs) -> dict:
+    """Read the active LuminaireArrangementTool product metadata and technical fields."""
+    return run_action("inspect-active-luminaire", **kwargs)
