@@ -50,6 +50,7 @@ MCP tool: \`dialux_evo_version\`
 | Arm native space contours | Partial: `SpaceTool` rectangle/circle/polygon contour button can be invoked on a verified disposable copy; the viewport gesture and new Space read-back remain manual |
 | Arm native luminaire placement | Partial: `LuminaireArrangementTool` rectangle/polygon/circle/line/point action buttons can be invoked on a verified disposable copy; the viewport gesture and placed luminaire read-back remain manual |
 | Render native report preview | Partial: `OutputTreeTool/aid_RenderProjectDocument` invoked and native viewer + enabled Print button checked; no PDF is saved |
+| Inspect native Project Tree | Partial: read-only visible ListItem labels/AutomationIds and expansion indicators after `ProjectTreeTool` is selected; warns when filters are active, does not expand or clear them |
 | Invoke native DIALux calculation | Partial: opt-in trigger checks exact build, active project path under the workspace working-copies folder, and a unique enabled button; observes button lifecycle only |
 | Verify native calculation completion/results | Not implemented: native PDF export/read-back is still required for result evidence |
 | Export native results and lighting IFC automatically | Not implemented |
@@ -83,7 +84,7 @@ Run these commands in an interactive PowerShell session on the Windows machine w
 
 4. Review the output for private project titles, paths, usernames or other sensitive information before sharing it.
 
-The UI dump is read-only. `select-tool` changes session tab context only. `dialux_invoke_tool_action` can arm an allow-listed draw command or render the native report preview after `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` and the exact build/path/tab/button checks; it does not complete a viewport gesture, prove object creation or save a PDF. The separate opt-in `calculate` action observes the calculation button lifecycle, but that cycle is not proof of successful completion or valid native results. Do not enable any of these on a production project.
+The UI dump is read-only. `select-tool` changes session tab context only. `dialux_invoke_tool_action` can arm an allow-listed draw command or render the native report preview after `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` and the exact build/path/tab/button checks; it does not complete a viewport gesture, prove object creation or save a PDF. The separate opt-in `calculate` action reads the `CommonCalculationButton` and its `CalculationCommandText` child, observing the documented “Cancel calculation” label while running and the return-to-idle button/label state. This is still only a UI lifecycle signal, not proof of successful completion or valid native results. Do not enable any of these on a production project.
 
 ## Acceptance gates for native calculation
 
@@ -93,8 +94,8 @@ A version-specific calculation workflow is not considered complete until all of 
 2. Import a test IFC and verify the imported building/room structure.
 3. Verify imported surface reflectance in the DIALux UI or supported export.
 4. Import a known test luminaire and verify its photometry identity.
-5. Select `SpaceTool`, invoke `aid_AddRectangleContour` on a disposable copy, manually complete a simple contour in the 3D viewport, then confirm the new Space in the Project Tree.
-6. Select `LuminaireArrangementTool`, invoke `aid_DrawPoint`, manually place one known test luminaire in the viewport, then confirm the luminaire identity and coordinates in DIALux.
+5. Select `SpaceTool`, invoke `aid_AddRectangleContour` on a disposable copy, manually complete a simple contour in the 3D viewport, then call `dialux_inspect_project_tree` and confirm the visible Space entry. Check the returned `filters_active` flag and expand relevant groups manually if completeness matters.
+6. Select `LuminaireArrangementTool`, invoke `aid_DrawPoint`, manually place one known test luminaire in the viewport, then call `dialux_inspect_project_tree` and confirm the visible luminaire entry. The current tree reader does not expose reliable luminaire XYZ/aim coordinates; inspect the selected luminaire's native property panel and record its values separately.
 7. Select `OutputTreeTool`, invoke `aid_RenderProjectDocument`, confirm the report viewer and Print button, save a test PDF manually inside the workspace, and parse it with `dialux_read_native_report`.
 8. On a disposable copy only, opt in to `dialux_run_calculation`, record the button lifecycle, and independently verify the native calculation completed.
 9. Compare a small reference calculation and document tolerances. Repeat on a copy, interrupt a calculation, and verify that failure handling leaves the source untouched.
@@ -114,7 +115,7 @@ Current stage status:
 
 1. **Native UI control — partial:** `dialux_select_tool` selects an exact allow-listed tool tab only if there is one unique enabled TabItem and reads back `IsSelected`. This changes UI context, not project data. It does not automate the opaque 3D viewport.
 2. **Facade workflow — external implementation:** `design_propose_facade_layout` generates explicit mounting and aim coordinates and runs the external vertical-grid calculator from a user-supplied Type-C IES file. It is a proposal, not a DIALux scene edit.
-3. **Native calculation — partial:** `dialux_run_calculation` requires the local `DIALUX_AI_ALLOW_CALCULATION=1` opt-in, exact executable version, exactly one process, the full active document path inside `DIALUX_AI_WORKSPACE/working-copies`, and one uniquely identified enabled `CommonCalculationButton`. It observes the button's enabled-state lifecycle for a bounded interval and always reports `completion_verified=false`.
+3. **Native calculation — partial:** `dialux_run_calculation` requires the local `DIALUX_AI_ALLOW_CALCULATION=1` opt-in, exact executable version, exactly one process, the full active document path inside `DIALUX_AI_WORKSPACE/working-copies`, and one uniquely identified enabled `CommonCalculationButton`. It observes the `CalculationCommandText` label (including the “Cancel calculation” running state) and Calculate-button enabled state for a bounded interval. It always reports `completion_verified=false`.
 4. **Iteration — external implementation:** `design_optimize_facade` runs a bounded aim-point coordinate search against explicit external average-lux, uniformity and hotspot targets. It changes aim points only in the returned proposal, not in DIALux.
 
 Still not proven: native geometry placement/aiming, calculation success, native result read-back without a user-exported PDF, and automatic native report export. These remain release gates, not presumed capabilities.
@@ -128,3 +129,10 @@ DIAL's documented import process is a multi-step native wizard: select IFC conte
 - [DIALux evo 14.1 release notes: multiple IFC models](https://www.dial.de/en-GB/news/dialux-evo-141-combine-ifc-models-and-create-custom-skies)
 
 For building imports, verify the IFC contains a coherent building/storey/space structure and the corresponding walls, slabs/floors, partitions, windows/doors and roof components. For other structures (roads, bridges, landscape), DIAL describes assigning components to the IFC Site. Import failures may be recorded by DIALux in a diagnostic text file. These requirements should be checked before automating the wizard.
+
+
+## Native Project Tree inspection
+
+MCP tool: `dialux_inspect_project_tree`.
+
+Select `ProjectTreeTool` first. The tool reads the current `FilterTreeListBox` ListItems and returns each item's visible label, AutomationId, enabled state and expansion toggle state. It also reports `filters_active` if DIALux displays that status. It does not change filters or expand nodes. The reader is a post-gesture confirmation aid, not a coordinate/geometry reader and not a complete project inventory when groups are collapsed or filters are active.
