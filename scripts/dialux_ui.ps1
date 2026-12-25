@@ -15,6 +15,7 @@
     invoke-tool-action arm one captured UI command on a verified workspace copy (opt-in)
     inspect-project-tree read visible Project Tree entries (read-only; tool must be selected)
     inspect-import-menu expand File > Import and list available formats (no import is started)
+    inspect-active-luminaire read active luminaire identity/photometry fields (read-only)
     calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
@@ -26,7 +27,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','inspect-import-menu','open-copy','import-luminaire','calculate')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','inspect-import-menu','inspect-active-luminaire','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$FilePath,
@@ -192,6 +193,134 @@ try {
     exit 0
   }
 
+
+  if ($Action -eq 'inspect-active-luminaire') {
+    if ($procs.Count -ne 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $target = $procs[0]
+    $windows = @(Get-ProcessWindows $target.Id)
+
+    $tabCandidates = @(Find-ElementsById $windows 'LuminaireArrangementTool')
+    $tabs = @($tabCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::TabItem
+    })
+    if ($tabs.Count -ne 1) {
+      throw "LUMINAIRE_TOOL_TAB_NOT_UNIQUE: found $($tabs.Count) TabItem controls"
+    }
+    $toolTab = $tabs[0]
+    if (-not $toolTab.Current.IsEnabled) { throw 'LUMINAIRE_TOOL_TAB_DISABLED' }
+    $selection = $null
+    if (-not $toolTab.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+      throw 'LUMINAIRE_TOOL_SELECTION_PATTERN_UNAVAILABLE'
+    }
+    if (-not $selection.Current.IsSelected) {
+      throw 'LUMINAIRE_TOOL_NOT_SELECTED: select LuminaireArrangementTool first'
+    }
+
+    $activePanels = @(Find-ElementsById @($toolTab) 'ToolPartLuminaireType')
+    $technicalPanels = @(Find-ElementsById @($toolTab) 'ToolPartLuminaireTechnicalData')
+    if ($activePanels.Count -ne 1 -or $technicalPanels.Count -ne 1) {
+      throw "LUMINAIRE_PANELS_NOT_UNIQUE: active=$($activePanels.Count), technical=$($technicalPanels.Count)"
+    }
+
+    $activeExpanded = $null
+    $activeExpand = $null
+    if ($activePanels[0].TryGetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$activeExpand)) {
+      $activeExpanded = (
+        $activeExpand.Current.ExpandCollapseState -eq
+        [System.Windows.Automation.ExpandCollapseState]::Expanded
+      )
+    }
+    $technicalExpanded = $null
+    $technicalExpand = $null
+    if ($technicalPanels[0].TryGetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$technicalExpand)) {
+      $technicalExpanded = (
+        $technicalExpand.Current.ExpandCollapseState -eq
+        [System.Windows.Automation.ExpandCollapseState]::Expanded
+      )
+    }
+
+    $identityTexts = New-Object System.Collections.Generic.List[string]
+    $identityElements = $activePanels[0].FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text))
+    )
+    foreach ($identityElement in $identityElements) {
+      $value = [string]$identityElement.Current.Name
+      if (-not [string]::IsNullOrWhiteSpace($value)) {
+        $identityTexts.Add($value.Trim())
+      }
+    }
+
+    $fieldIds = @(
+      'LuminaireIndex',
+      'LuminaireLabel',
+      'TotalLuminaireFlux_1',
+      'Load_1',
+      'LightEfficiency_1'
+    )
+    $fields = @{}
+    foreach ($fieldId in $fieldIds) {
+      $matches = @(Find-ElementsById @($technicalPanels[0]) $fieldId)
+      if ($matches.Count -gt 1) {
+        throw "LUMINAIRE_FIELD_NOT_UNIQUE: $fieldId matched $($matches.Count)"
+      }
+      if ($matches.Count -eq 0) {
+        $matches = @(Find-ElementsById @($activePanels[0]) $fieldId)
+      }
+      if ($matches.Count -gt 1) {
+        throw "LUMINAIRE_FIELD_NOT_UNIQUE: $fieldId matched $($matches.Count)"
+      }
+      if ($matches.Count -eq 0) {
+        $fields[$fieldId] = $null
+        continue
+      }
+      $field = $matches[0]
+      $valuePattern = $null
+      if ($field.TryGetCurrentPattern(
+          [System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) {
+        $fields[$fieldId] = [string]$valuePattern.Current.Value
+      } else {
+        $fields[$fieldId] = [string]$field.Current.Name
+      }
+    }
+
+    $equipmentOptions = @(Find-ElementsById @($technicalPanels[0]) 'EquipmentsComboBox_1_0')
+    $equipment = $null
+    if ($equipmentOptions.Count -eq 1) {
+      $selectionPattern = $null
+      if ($equipmentOptions[0].TryGetCurrentPattern(
+          [System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selectionPattern)) {
+        $selectedItems = $selectionPattern.Current.GetSelection()
+        if ($selectedItems.Count -gt 0) {
+          $equipment = [string]$selectedItems[0].Current.Name
+        }
+      }
+    }
+
+    $result.active_luminaire = @{
+      process_id = $target.Id
+      tool_id = 'LuminaireArrangementTool'
+      identity_texts = $identityTexts.ToArray()
+      fields = $fields
+      selected_equipment = $equipment
+      active_luminaire_panel_expanded = $activeExpanded
+      photometric_data_panel_expanded = $technicalExpanded
+      read_only = $true
+      placement_instance_verified = $false
+      note = 'These values describe the active luminaire panel/definition. They are not proof that a luminaire instance has been placed in the scene.'
+    }
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 8 -Compress
+    exit 0
+  }
 
   if ($Action -eq 'inspect-import-menu') {
     if ($procs.Count -ne 1) {
