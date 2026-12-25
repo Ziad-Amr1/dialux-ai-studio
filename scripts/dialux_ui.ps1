@@ -279,9 +279,9 @@ try {
     if ($procs.Count -ne 1) { throw "DIALUX_PROCESS_NOT_UNIQUE: found $($procs.Count)" }
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $windows = @(Get-ProcessWindows $procs[0].Id)
-    $matches = @(Find-ElementsById $windows $ToolId)
-    if ($matches.Count -ne 1) { throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($matches.Count) controls" }
-    $toolTab = $matches[0]
+    $toolMatches = @(Find-ElementsById $windows $ToolId)
+    if ($toolMatches.Count -ne 1) { throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($toolMatches.Count) controls" }
+    $toolTab = $toolMatches[0]
     if ($toolTab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem) {
       throw "TOOL_TAB_WRONG_CONTROL_TYPE: $ToolId"
     }
