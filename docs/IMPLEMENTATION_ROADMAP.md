@@ -78,3 +78,61 @@ First real-project run: process detection and .evo container validation implemen
 - Bridge strategy: Hybrid A+B, C gated (ADR-0002).
 - Legal gate and reuse policy (ADR-0003).
 - Repository licence **undecided** (ADR-0001).
+
+## Four-stage workflow progress update — based on main `871a1ca2fec460e0e9a1a7cad815304bcf3423d1`
+
+This update records the implemented repository work without rewriting the earlier historical phase plan.
+
+| Stage | Implemented in the current feature branch | Remaining acceptance gate |
+|---|---|---|
+| 1. Native UI control | Added `dialux_select_tool` plus `dialux_invoke_tool_action`: exact allow-listed tool/action pairs, unique enabled TabItem, selected-state check, unique enabled descendant Button and exact build/path checks. | Owner-run on a disposable copy: arm a Space or LuminaireArrangement command, perform a small viewport gesture manually, and verify the new object in Project Tree. The agent still does not generate viewport coordinates or perform the gesture. Added `dialux_inspect_project_tree` to read visible nodes after the owner completes the gesture; filters/collapsed groups must be accounted for. |
+| 2. Facade design workflow | Added `design_propose_facade_layout`: explicit facade row positions/aim points plus external vertical illuminance evaluation using user-supplied Type-C IES photometry. | Validate against real vendor asymmetric IES files and facade orientation/C0 conventions. No fixture is inserted into the DIALux model. |
+| 3. Native calculation | Hardened `dialux_run_calculation`: opt-in, exact executable build, one process, exact active document path inside the workspace working-copies folder, unique enabled Calculate button, bounded button lifecycle observation. | Owner-run test on a disposable copy; confirm actual calculation completion, export a native PDF, parse and validate native values. Button state alone is not completion evidence. |
+| 4. Iteration | Added `design_optimize_facade`: bounded coordinate search over aim points against external average illuminance, U0 and hotspot targets. | Validate external results against a native DIALux calculation/report. A native calculate → native result read-back → native scene update loop is not implemented. |
+
+### Explicitly out of scope until verified
+
+- Completing native Space/geometry/luminaire creation after the draw command has been armed; viewport gesture and object read-back remain manual.
+- Native luminaire rotation/aiming and calculation-surface configuration.
+- Automatic PDF save and IFC export. The OutputTree report preview can now be rendered and checked, but saving remains manual.
+- Automatic IFC wizard completion. evo 14.1 supports multi-IFC import with shared coordinates; the step-specific dialog controls still need owner UIA evidence.
+- Automatic retry/optimization against native DIALux results.
+
+These remain blocked because the supplied UIA evidence exposes the tool panels but does not provide a verified geometry interaction surface or post-action object read-back. Do not replace these gates with guessed screen coordinates or generic clicks.
+
+
+### Additional native UI bridge increment — owner-evidence based
+
+Added `dialux_invoke_tool_action` using only exact pairs observed in the owner-provided evo 14.1 UIA captures:
+- SpaceTool: rectangle, circle and polygon contour commands.
+- LuminaireArrangementTool: rectangle, polygon, circle, line and individual point commands.
+- OutputTreeTool: native report render command.
+
+Every action requires the local `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in, exact build `5.14.1.2`, exactly one DIALux process, the active project path under `DIALUX_AI_WORKSPACE/working-copies`, a selected parent tab and a unique enabled descendant button. The action is not a generic clicker. Native draw commands only arm DIALux's tool mode; a human viewport gesture and native object read-back are still acceptance gates. Report rendering checks the viewer and Print button but does not save a PDF.
+
+
+### Native read-back increment
+
+Added `dialux_inspect_project_tree`, a read-only UIA query that requires the selected `ProjectTreeTool` and returns currently visible list items plus expansion and filter indicators. This can provide evidence that a user-completed Space/luminaire viewport gesture created a visible native item. It intentionally does not claim completeness for collapsed or filtered trees and does not return trustworthy 3D coordinates.
+
+The calculation watcher now observes both `CommonCalculationButton.IsEnabled` and the child `CalculationCommandText` value. DIALux documents that this button changes to “Cancel calculation” during calculation. The watcher records a bounded start/idle cycle but continues to emit `completion_verified=false`; the native result report remains the source of result read-back.
+
+
+### IFC import wizard discovery
+
+Added `dialux_inspect_import_menu` to expand File > Import and list the visible menu items without selecting one. This captures the real import format IDs for the installed evo 14.1 UI. The IFC wizard still needs focused captures of its file-selection step, import method/reflectance step and Finish button. The final Finish/commit action remains gated until all preconditions and post-import tree/object read-back can be verified.
+
+
+### Native read-only verification tools
+
+Added three read-only discovery/verification helpers to bridge the gap between armed UI commands and native project evidence:
+- `dialux_inspect_project_tree`: visible node snapshot with filter/collapse warnings, useful after manual placement.
+- `dialux_inspect_active_luminaire`: reads active/catalog luminaire identity and technical fields, without claiming scene insertion.
+- `dialux_inspect_import_menu`: lists visible File > Import options to guide the next IFC wizard mapping step.
+
+The native calculation watcher now also records the documented `CalculationCommandText` transition to “Cancel calculation” while active. It remains a lifecycle signal only; a native report/result read-back is still required.
+
+
+### Native report export discovery
+
+Added `dialux_inspect_report_save_menu`, which validates the OutputTree report viewer and Print button and expands the captured `MenuSaveAs` / `Save as...` menu to enumerate visible export formats. It does not select an option, open a save dialog or create a file. To finish PDF export, capture the actual format list and save-dialog controls on a disposable copy, then implement a path-confined save/read-back step with unique control validation.

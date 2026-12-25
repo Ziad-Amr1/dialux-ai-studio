@@ -1,6 +1,6 @@
 # Facade Lighting Engine — Merge-Ready Implementation
 
-Branch: `feature/facade-lighting-merge-ready-v2`
+Implementation baseline: `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1`; this document is updated by the four-stage facade workflow branch.
 
 ## Capability status
 
@@ -11,7 +11,9 @@ Branch: `feature/facade-lighting-merge-ready-v2`
 | Linear lighting | Implemented layout analysis | Uses explicit individual fixture coordinates and reports spacing and spacing variation. Quantity does not generate a row of fixtures. |
 | RGB facade preview | Implemented, approximate | Relative additive sRGB preview weighted by calculated photopic lux at each facade grid point. It is visual guidance, not spectral/colorimetric rendering. |
 | RGB native luminaire data | Implemented GLDF export | Creates an offline GLDF package with three measured channel photometries and three measured spectral power-distribution files. No spectra are synthesized. |
-| Native DIALux workflow | Partial, file exchange + guarded UIA | Validates IFC and GLDF packages, creates a handoff manifest, opens a hash-verified working copy and can select allow-listed UI modes. It does **not** place luminaires, start a calculation, export a report or read results automatically. |
+| Native DIALux workflow | Partial, file exchange + guarded UIA | Validates IFC/GLDF handoff, opens a hash-verified working copy, selects captured allow-listed tabs, arms observed SpaceTool/LuminaireArrangementTool commands, and renders the OutputTree report preview. Draw/place still requires a separate viewport gesture; no object creation is claimed. PDF saving is manual and calculation success/results remain unverified. |
+| Facade row proposal | Implemented, external | Generates explicit facade fixture coordinates and aim points from user-supplied facade dimensions, count, setback, mounting height, aim height and real Type-C IES photometry; evaluates the proposal with the external facade grid engine. |
+| Facade aim optimization | Implemented, external and bounded | Deterministic coordinate search changes aim points only against explicit average-lux, U0 and hotspot targets. Fixture positions, count, type and photometry remain fixed. It does not edit the DIALux scene or guarantee a global optimum. |
 
 ## 1. Hotspot detection
 
@@ -40,6 +42,41 @@ Per-fixture output includes:
 Per-type output includes fixture count, average/minimum/maximum vertical contribution, U0 and source photometry references. Linear fixtures additionally report their actual mounting positions, mean spacing and spacing coefficient of variation.
 
 **Important:** mounting and aiming are explicit coordinates. A `quantity` value scales one fixture's contribution; it does not create multiple positions. A linear row must contain one fixture record per actual mounting point.
+
+
+
+## 2.1 Facade layout proposal (external)
+
+MCP tool: `design_propose_facade_layout`.
+
+Inputs include facade width/height/origin/azimuth/grid spacing, a real Type-C IES file,
+luminaire intent label, count, positive exterior setback, mounting height, target height,
+margin, dimming and maintenance factor. The tool creates one evenly spaced row along the
+facade width. Each fixture is aimed at the facade plane at its own lateral coordinate and
+the requested common target height. It returns explicit position/aim coordinates plus the
+external vertical-lux grid metrics and warnings.
+
+This is a starting proposal, not an optimum, not a native DIALux layout and not a
+standards-compliance result. The user must validate facade orientation and IES C0
+convention, obstructions, spill, reflectance, and the selected fixture's real mounting
+conditions before design acceptance.
+
+## 2.2 Bounded facade aim optimization (external)
+
+MCP tool: `design_optimize_facade`.
+
+The optimizer accepts explicit fixture positions/aim points and at least one target:
+- target average vertical illuminance (lux), with an allowed relative tolerance;
+- minimum vertical uniformity U0;
+- maximum hotspot count.
+
+It searches a bounded set of aim-point shifts in the facade's local width/height axes,
+shrinking the step size over a limited number of iterations. The returned history includes
+initial/final metrics, target checks, evaluation count and the proposed aim points.
+
+Only aim points are adjusted. It does not move luminaires, change quantity, choose a
+photometry file, vary dimming, or run DIALux. If targets are not met, the output reports
+that honestly rather than fabricating a successful design.
 
 ## 3. RGB facade preview and measured RGB luminaire package
 
@@ -94,6 +131,30 @@ Example tool arguments:
 
 Do not use guessed or synthetic SPDs for a real product. The three channel photometries and spectra must correspond to the actual fixture/channel data.
 
+## 3.1 Captured native command arming (partial)
+
+MCP tool: `dialux_invoke_tool_action`.
+
+The command allow-list is intentionally narrow and pairs each action ID with its captured tool tab:
+
+| Tool tab | Permitted command IDs |
+|---|---|
+| `LuminaireArrangementTool` | `aid_DrawRectangle`, `aid_DrawPolygon`, `aid_DrawCircle`, `aid_DrawLine`, `aid_DrawPoint` |
+| `SpaceTool` | `aid_AddRectangleContour`, `aid_AddCircleContour`, `aid_AddPolygonContour` |
+| `OutputTreeTool` | `aid_RenderProjectDocument` |
+
+Before invoking a command, the local bridge verifies:
+- DIALux evo 14.1 executable file version `5.14.1.2`;
+- exactly one targeted DIALux process;
+- the exact active `.evo` path is a file below `DIALUX_AI_WORKSPACE/working-copies`;
+- the requested tab is present, enabled and already selected;
+- the requested action is one unique enabled descendant Button with InvokePattern;
+- `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` is set in the local process environment.
+
+**Important boundary:** the SpaceTool and LuminaireArrangementTool commands only arm DIALux's drawing/placement mode. A separate user gesture in the opaque 3D viewport is still required to define the contour/placement. The bridge neither guesses screen coordinates nor claims that a Space or luminaire was created. Verify the resulting element in the DIALux Project Tree and inspect its actual position/type before saving.
+
+For `aid_RenderProjectDocument`, the bridge checks that the native report viewer (`StiWpfViewerControl`) and an enabled `ButtonPrintDocument` are present after invoking the render command. It does not click Print, save a PDF, or export IFC. The user can save the report manually and pass the PDF to `dialux_read_native_report`.
+
 ## 4. Native DIALux bridge
 
 ### Supported preparation path
@@ -102,6 +163,12 @@ MCP tools:
 - `dialux_prepare_import_handoff`: validates an IFC file and any GLDF packages, then writes a JSON checklist.
 - `dialux_open_working_copy`: opens a copy of an existing `.evo` project through the repository's allow-listed Windows UI Automation bridge. It requires `user_confirmed=true`.
 - `dialux_select_mode`: selects an allow-listed DIALux mode after confirmation.
+- `dialux_select_tool`: selects one of the owner-captured tool tabs by exact AutomationId, requiring a unique enabled TabItem and selected-state read-back. This changes session UI context only; it does not edit project data.
+- `dialux_invoke_tool_action`: invokes an exact owner-captured draw/space/report command only under its selected parent tool and a local opt-in. Geometry commands only arm DIALux's draw mode; viewport gesture/object verification is not automated.
+- `dialux_inspect_project_tree`: reads visible tree nodes after ProjectTreeTool is selected; filters/collapsed groups limit completeness.
+- `dialux_inspect_active_luminaire`: reads visible active-luminaire identity and technical metadata from LuminaireArrangementTool; it does not identify a placed instance.
+- `dialux_inspect_import_menu`: expands File > Import and lists options without starting an import.
+- `dialux_inspect_report_save_menu`: expands the native OutputMode report `Save as...` menu and reads visible export formats; it does not open a save dialog or write a file.
 - `dialux_ui_status`: reads process/window status from the current interactive Windows session.
 - `dialux_ui_dump`: captures a bounded, read-only UI control tree so a Calculate-button action can be designed from the exact installed build rather than guessed.
 - `dialux_read_native_report`: parses a PDF exported by DIALux evo and preserves native-report provenance.
@@ -118,12 +185,12 @@ The supported handoff sequence is:
 ### What remains unautomated
 
 - Importing IFC/GLDF into an already-running DIALux session
-- Automatic placement/aiming of facade luminaires
-- Triggering the native calculation
-- Rendering/report export
-- Reading native result values directly from the running application
+- Native creation of calculation surfaces or spaces
+- Inserting, moving, rotating or aiming luminaires in the DIALux 3D scene
+- Verifying that the native calculation completed successfully or reading native result values directly
+- Automatic rendering and native PDF/IFC report export
 
-The existing UIA script intentionally has no generic click action. It only supports status, mode listing, bounded UI tree dump, selecting allow-listed modes and opening a working copy. Adding a Calculate-button recipe requires a real UI tree/AutomationId capture and a test on the exact installed DIALux build in the user's interactive Windows session. CI does not have the licensed desktop application and cannot prove this integration.
+The UIA script has no generic click action. It supports bounded read-only inspection, allow-listed mode/tool-tab selection, disposable-copy opening, guarded catalog-file submission and an opt-in calculation-button action. The calculation action verifies the exact executable build, exact active document path inside the workspace working-copies folder, unique enabled `CommonCalculationButton`, and observes a bounded enabled-state lifecycle. A disabled-to-enabled cycle is not proof of successful calculation; a native report/result read-back is still required. CI cannot prove integration with the user's licensed interactive desktop.
 
 The repository has not established a supported public calculation API. Use the official IFC/GLDF file-exchange workflow rather than reverse-engineering private assemblies.
 
@@ -136,10 +203,15 @@ The repository has not established a supported public calculation API. Use the o
 | `dialux_prepare_import_handoff` | implemented | IFC + GLDF validation and handoff manifest |
 | `dialux_open_working_copy` | partial | Local interactive Windows session only |
 | `dialux_select_mode` | partial | View/mode selection only |
+| `dialux_invoke_tool_action` | partial | Arms captured Space/LuminaireArrangement commands or renders OutputTree report preview; does not place geometry or save a PDF |
+| `dialux_select_tool` | partial | Exact allow-listed captured tool-tab selection with unique-match and selected-state checks |
 | `dialux_ui_status` | partial | Read-only local UI/process status |
 | `dialux_ui_dump` | partial | Bounded read-only control-tree capture for local UIA discovery |
 | `dialux_read_native_report` | implemented | Read-back of user-exported native DIALux PDF |
-| `dialux_run_calculation` | planned / blocked | No verified native calculation trigger |
+| `dialux_run_calculation` | partial | Opt-in trigger with exact build/path/button prechecks and bounded button lifecycle observation; native completion/results still unverified |
+| `dialux_invoke_tool_action` | partial | Exact tool/action pair, selected tab, unique enabled button and workspace-copy path prechecks; draw/place still requires viewport input |
+| `design_propose_facade_layout` | implemented | Generates explicit facade position/aim proposals and an external vertical-lux evaluation |
+| `design_optimize_facade` | implemented | Bounded external aim-point search against average-lux, U0 and hotspot targets; does not change DIALux |
 
 ## 6. Verification
 

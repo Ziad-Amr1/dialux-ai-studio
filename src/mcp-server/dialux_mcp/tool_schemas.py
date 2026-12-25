@@ -120,6 +120,76 @@ PLAN_OPERATION = _object(
     ("op",),
 )
 
+FACADE_GEOMETRY = _object(
+    {
+        "width_m": _number(0.000001),
+        "height_m": _number(0.000001),
+        "origin_x_m": _number(),
+        "origin_y_m": _number(),
+        "origin_z_m": _number(),
+        "azimuth_deg": _number(),
+        "grid_spacing_m": _number(0.000001),
+        "name": _string(),
+    },
+    ("width_m", "height_m"),
+)
+
+DIALUX_TOOL_ID = {
+    "type": "string",
+    "enum": [
+        "IfcTool",
+        "SpaceTool",
+        "RoomElementTool",
+        "MaterialTool",
+        "LuminaireArrangementTool",
+        "LampTool",
+        "LightSceneTool",
+        "DwgExportTool",
+        "IfcExportTool",
+        "DrawingTool",
+        "SiteTool",
+        "StoreyTool",
+        "BuildingOpeningTool",
+        "FacadeElementTool",
+        "RoofTool",
+        "CeilingTool",
+        "OpeningTool",
+        "FurnitureTool",
+        "JointTool",
+        "FilterTool",
+        "MaintenanceFactorTool",
+        "EnergyPerformanceTool",
+        "EmergencyLightingLuminaireArrangementTool",
+        "LinesAndTextTool",
+        "MultiSelectionTool",
+        "ViewTool",
+        "ProjectTreeTool",
+        "OutputTreeTool",
+        "OutputLayoutTool",
+        "RaytraceTool",
+        "WorkplaneTool",
+        "TaskAreaTool",
+        "ActivityAreaTool",
+        "RoomMainSurfacesTool",
+        "EmergencyLightingAreasTool",
+        "ObtrusiveLightTool",
+    ],
+}
+DIALUX_TOOL_ACTION_ID = {
+    "type": "string",
+    "enum": [
+        "aid_DrawRectangle",
+        "aid_DrawPolygon",
+        "aid_DrawCircle",
+        "aid_DrawLine",
+        "aid_DrawPoint",
+        "aid_AddRectangleContour",
+        "aid_AddCircleContour",
+        "aid_AddPolygonContour",
+        "aid_RenderProjectDocument",
+    ],
+}
+
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "lighting_plan_create": _object(
         {
@@ -142,7 +212,32 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         ("plan_path", "output_path", "operations"),
     ),
     "lighting_plan_read": _object({"plan_path": _string()}, ("plan_path",)),
-    "dialux_run_calculation": _object({"process_id": _integer(1)}),
+    "dialux_run_calculation": _object(
+        {
+            "process_id": _integer(1),
+            "wait_seconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        }
+    ),
+    "dialux_select_tool": _object(
+        {
+            "tool_id": DIALUX_TOOL_ID,
+            "process_id": _integer(1),
+        },
+        ("tool_id",),
+    ),
+    "dialux_inspect_project_tree": _object({"process_id": _integer(1)}),
+    "dialux_inspect_report_save_menu": _object({"process_id": _integer(1)}),
+    "dialux_inspect_import_menu": _object({"process_id": _integer(1)}),
+    "dialux_inspect_active_luminaire": _object({"process_id": _integer(1)}),
+    "dialux_invoke_tool_action": _object(
+        {
+            "tool_id": DIALUX_TOOL_ID,
+            "tool_action_id": DIALUX_TOOL_ACTION_ID,
+            "process_id": _integer(1),
+            "wait_seconds": {"type": "integer", "minimum": 1, "maximum": 600},
+        },
+        ("tool_id", "tool_action_id"),
+    ),
     "dialux_list_capabilities": _object(),
     "catalog_load_local": _object({"path": _string(), "max_files": _integer(1)}, ("path",)),
     "catalog_search_local": _object(
@@ -181,6 +276,49 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "maintenance_factor": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
             "hotspot_threshold_ratio": _number(0.000001),
             "hotspot_local_prominence_ratio": _number(0.000001),
+        },
+        ("facade", "luminaires"),
+    ),
+    "design_propose_facade_layout": _object(
+        {
+            "facade": FACADE_GEOMETRY,
+            "ies_path": _string("Path to a user-supplied Type-C IES photometry file."),
+            "luminaire_type": {
+                "type": "string",
+                "enum": ["wall_washer", "grazing", "floodlight", "linear"],
+            },
+            "count": {"type": "integer", "minimum": 1, "maximum": 100},
+            "setback_m": _number(0.000001),
+            "mounting_height_m": _number(0),
+            "aim_height_m": _number(0),
+            "margin_m": _number(0),
+            "roll_deg": _number(),
+            "dimming": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "cct_k": _integer(1000),
+            "rgb_hex": _string(),
+            "product_id": _string(),
+            "maintenance_factor": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "hotspot_threshold_ratio": _number(1),
+            "hotspot_local_prominence_ratio": _number(1.000001),
+        },
+        (
+            "facade", "ies_path", "luminaire_type", "count", "setback_m",
+            "mounting_height_m", "aim_height_m",
+        ),
+    ),
+    "design_optimize_facade": _object(
+        {
+            "facade": FACADE_GEOMETRY,
+            "luminaires": {"type": "array", "minItems": 1, "items": FACADE_LUMINAIRE},
+            "target_average_lux": _number(0.000001),
+            "minimum_uniformity_u0": {"type": "number", "minimum": 0, "maximum": 1},
+            "max_hotspots": _integer(0),
+            "aim_step_m": _number(0.000001),
+            "max_iterations": {"type": "integer", "minimum": 1, "maximum": 10},
+            "average_tolerance_fraction": {"type": "number", "minimum": 0, "maximum": 1},
+            "maintenance_factor": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "hotspot_threshold_ratio": _number(1),
+            "hotspot_local_prominence_ratio": _number(1.000001),
         },
         ("facade", "luminaires"),
     ),

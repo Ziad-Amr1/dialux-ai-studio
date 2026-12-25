@@ -66,7 +66,17 @@ def authorize_tool(
         return args
     if kind == "read":
         return args
-    if name == "dialux_select_mode":
+    if name in {"dialux_select_mode", "dialux_select_tool"}:
+        args["user_confirmed"] = True
+        return args
+
+    if name == "dialux_invoke_tool_action":
+        if os.environ.get("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS") != "1":
+            raise ExecutionPolicyError(
+                "native UI commands are gated; set "
+                "DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1 for a disposable working copy"
+            )
+        _workspace()
         args["user_confirmed"] = True
         return args
 

@@ -60,4 +60,5 @@ def test_calculation_reports_invocation_not_completion(tmp_path, monkeypatch):
     )
     data = dialux_bridge.run_dialux_calculation(user_confirmed=True)
     assert data["completion_verified"] is False
+    assert data["native_result_readback_required"] is True
     assert dispatch("dialux_run_calculation")["ok"] is True

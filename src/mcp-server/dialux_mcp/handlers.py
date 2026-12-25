@@ -31,21 +31,29 @@ from dialux_lighting import (
     dump_dialux_ui,
     edit_plan,
     import_luminaire_file,
+    inspect_dialux_active_luminaire,
+    inspect_dialux_import_menu,
+    inspect_dialux_project_tree,
+    inspect_dialux_report_save_menu,
     inspect_dialux_ui,
     inspect_dialux_version,
+    invoke_dialux_tool_action,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
     load_plan,
     new_plan,
     open_dialux_working_copy,
+    optimize_facade_aiming,
     parse_requirements,
     prepare_dialux_import_handoff,
+    propose_facade_layout,
     propose_layout,
     run_dialux_calculation,
     save_plan,
     search_local_catalog,
     select_dialux_mode,
+    select_dialux_tool,
     validate_gldf_package,
 )
 from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
@@ -174,6 +182,139 @@ def _handle_facade_calculation(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result.to_dict(), "external-photometric-calculation")
 
 
+def _handle_propose_facade_layout(args: dict[str, Any]) -> dict[str, Any]:
+    facade_spec = args.get("facade")
+    if not isinstance(facade_spec, dict) or not args.get("ies_path"):
+        return _err("INVALID_ARGUMENTS", "facade object and ies_path are required")
+    try:
+        facade = FacadeGeometry(
+            width_m=float(facade_spec["width_m"]),
+            height_m=float(facade_spec["height_m"]),
+            origin_x_m=float(facade_spec.get("origin_x_m", 0.0)),
+            origin_y_m=float(facade_spec.get("origin_y_m", 0.0)),
+            origin_z_m=float(facade_spec.get("origin_z_m", 0.0)),
+            azimuth_deg=float(facade_spec.get("azimuth_deg", 0.0)),
+            grid_spacing_m=float(facade_spec.get("grid_spacing_m", 0.5)),
+            name=str(facade_spec.get("name", "Facade")),
+        )
+        photometry = load_ies_photometry(args["ies_path"])
+        result = propose_facade_layout(
+            facade,
+            photometry,
+            luminaire_type=str(args["luminaire_type"]),
+            count=int(args["count"]),
+            setback_m=float(args["setback_m"]),
+            mounting_height_m=float(args["mounting_height_m"]),
+            aim_height_m=float(args["aim_height_m"]),
+            margin_m=float(args.get("margin_m", 0.25)),
+            roll_deg=float(args.get("roll_deg", 0.0)),
+            dimming=float(args.get("dimming", 1.0)),
+            cct_k=int(args["cct_k"]) if args.get("cct_k") is not None else None,
+            rgb_hex=args.get("rgb_hex"),
+            product_id=args.get("product_id"),
+            maintenance_factor=float(args.get("maintenance_factor", 1.0)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.8)),
+            hotspot_local_prominence_ratio=float(
+                args.get("hotspot_local_prominence_ratio", 1.25)
+            ),
+        )
+    except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("FACADE_LAYOUT_ERROR", str(exc))
+    return _ok(result, "external-facade-layout-proposal")
+
+
+def _handle_optimize_facade(args: dict[str, Any]) -> dict[str, Any]:
+    facade_spec = args.get("facade")
+    items = args.get("luminaires")
+    if not isinstance(facade_spec, dict) or not isinstance(items, list) or not items:
+        return _err("INVALID_ARGUMENTS", "facade object and non-empty luminaires list are required")
+    try:
+        facade = FacadeGeometry(
+            width_m=float(facade_spec["width_m"]),
+            height_m=float(facade_spec["height_m"]),
+            origin_x_m=float(facade_spec.get("origin_x_m", 0.0)),
+            origin_y_m=float(facade_spec.get("origin_y_m", 0.0)),
+            origin_z_m=float(facade_spec.get("origin_z_m", 0.0)),
+            azimuth_deg=float(facade_spec.get("azimuth_deg", 0.0)),
+            grid_spacing_m=float(facade_spec.get("grid_spacing_m", 0.5)),
+            name=str(facade_spec.get("name", "Facade")),
+        )
+        fixtures = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("ies_path"):
+                raise FacadeLightingError("each facade luminaire requires an ies_path")
+            fixtures.append(
+                FacadeLuminaire(
+                    photometry=load_ies_photometry(item["ies_path"]),
+                    luminaire_type=str(item["luminaire_type"]),
+                    x_m=float(item["x_m"]),
+                    y_m=float(item["y_m"]),
+                    z_m=float(item["z_m"]),
+                    aim_x_m=float(item["aim_x_m"]),
+                    aim_y_m=float(item["aim_y_m"]),
+                    aim_z_m=float(item["aim_z_m"]),
+                    roll_deg=float(item.get("roll_deg", 0.0)),
+                    dimming=float(item.get("dimming", 1.0)),
+                    quantity=int(item.get("quantity", 1)),
+                    cct_k=int(item["cct_k"]) if item.get("cct_k") is not None else None,
+                    rgb_hex=item.get("rgb_hex"),
+                    product_id=item.get("product_id"),
+                )
+            )
+        result = optimize_facade_aiming(
+            facade,
+            fixtures,
+            target_average_lux=(
+                float(args["target_average_lux"])
+                if args.get("target_average_lux") is not None else None
+            ),
+            minimum_uniformity_u0=(
+                float(args["minimum_uniformity_u0"])
+                if args.get("minimum_uniformity_u0") is not None else None
+            ),
+            max_hotspots=(
+                int(args["max_hotspots"]) if args.get("max_hotspots") is not None else None
+            ),
+            aim_step_m=float(args.get("aim_step_m", 0.5)),
+            max_iterations=int(args.get("max_iterations", 4)),
+            average_tolerance_fraction=float(args.get("average_tolerance_fraction", 0.1)),
+            maintenance_factor=float(args.get("maintenance_factor", 1.0)),
+            hotspot_threshold_ratio=float(args.get("hotspot_threshold_ratio", 1.8)),
+            hotspot_local_prominence_ratio=float(
+                args.get("hotspot_local_prominence_ratio", 1.25)
+            ),
+        )
+    except (FacadeLightingError, CalculationError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("FACADE_OPTIMIZATION_ERROR", str(exc))
+    return _ok(result, "external-facade-optimization")
+
+
+def _handle_select_dialux_tool(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = select_dialux_tool(
+            tool_id=str(args["tool_id"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_invoke_dialux_tool_action(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = invoke_dialux_tool_action(
+            tool_id=str(args["tool_id"]),
+            tool_action_id=str(args["tool_action_id"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+            wait_seconds=int(args.get("wait_seconds", 30)),
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
 def _handle_build_rgb_gldf(args: dict[str, Any]) -> dict[str, Any]:
     items = args.get("channels")
     if not isinstance(items, list):
@@ -265,6 +406,46 @@ def _handle_import_luminaire_file(args: dict[str, Any]) -> dict[str, Any]:
     except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("DIALUX_LUMINAIRE_IMPORT_ERROR", str(exc))
     return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_dialux_inspect_active_luminaire(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_active_luminaire(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_ACTIVE_LUMINAIRE_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
+def _handle_dialux_inspect_import_menu(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_import_menu(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_IMPORT_MENU_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
+def _handle_dialux_inspect_report_save_menu(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_report_save_menu(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_REPORT_SAVE_MENU_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
+def _handle_dialux_inspect_project_tree(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_project_tree(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_PROJECT_TREE_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
 
 
 def _handle_dialux_version(args: dict[str, Any]) -> dict[str, Any]:
@@ -466,6 +647,7 @@ def _handle_run_calculation(args: dict[str, Any]) -> dict[str, Any]:
         result = run_dialux_calculation(
             user_confirmed=bool(args.get("user_confirmed", False)),
             process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+            wait_seconds=int(args.get("wait_seconds", 30)),
         )
     except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
         return _err("DIALUX_CALCULATION_ERROR", str(exc))
@@ -533,6 +715,26 @@ def build_registry() -> dict[str, ToolDefinition]:
             ),
         ),
         ToolDefinition(
+            "design_propose_facade_layout",
+            "read",
+            "implemented",
+            _handle_propose_facade_layout,
+            (
+                "Generate explicit facade luminaire positions and aim points, then "
+                "evaluate them externally"
+            ),
+        ),
+        ToolDefinition(
+            "design_optimize_facade",
+            "read",
+            "implemented",
+            _handle_optimize_facade,
+            (
+                "Iteratively adjust facade aim points against external illuminance targets; "
+                "no DIALux writes"
+            ),
+        ),
+        ToolDefinition(
             "dialux_evo_version",
             "read",
             "partial",
@@ -566,6 +768,64 @@ def build_registry() -> dict[str, ToolDefinition]:
             "partial",
             _handle_select_dialux_mode,
             "Select an allow-listed DIALux UI mode; does not run or save calculations",
+        ),
+        ToolDefinition(
+            "dialux_select_tool",
+            "action",
+            "partial",
+            _handle_select_dialux_tool,
+            "Select one captured allow-listed DIALux tool tab; does not edit project data",
+        ),
+        ToolDefinition(
+            "dialux_invoke_tool_action",
+            "action",
+            "partial",
+            _handle_invoke_dialux_tool_action,
+            (
+                "Arm captured DIALux draw commands or render the native report "
+                "preview on a verified disposable copy; viewport placement and "
+                "PDF export are not performed"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_active_luminaire",
+            "read",
+            "partial",
+            _handle_dialux_inspect_active_luminaire,
+            (
+                "Read active luminaire product identity and photometry fields from the selected "
+                "LuminaireArrangementTool panel; does not place or edit a luminaire instance"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_import_menu",
+            "read",
+            "partial",
+            _handle_dialux_inspect_import_menu,
+            (
+                "Expand File > Import and list available import menu options; does not select "
+                "an option, open a file or modify the DIALux project"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_report_save_menu",
+            "read",
+            "partial",
+            _handle_dialux_inspect_report_save_menu,
+            (
+                "Read the native OutputTree Save as menu formats after report preview is ready; "
+                "does not select a format, open a dialog or write a file"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_project_tree",
+            "read",
+            "partial",
+            _handle_dialux_inspect_project_tree,
+            (
+                "Read visible Project Tree nodes from the selected native DIALux ProjectTreeTool; "
+                "does not expand, clear filters or modify the project"
+            ),
         ),
         ToolDefinition(
             "dialux_ui_status",

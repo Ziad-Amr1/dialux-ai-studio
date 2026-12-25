@@ -190,3 +190,289 @@ def test_dialux_luminaire_import_is_denied_without_catalog_opt_in(monkeypatch):
     )
     assert result["ok"] is False
     assert result["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
+
+
+def test_facade_layout_proposal_tool_generates_external_placements(tmp_path):
+    ies_path = tmp_path / "wall-washer.ies"
+    ies_path.write_text(IES_FACADE, encoding="utf-8")
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["design_propose_facade_layout"]["status"] == "implemented"
+    result = dispatch(
+        "design_propose_facade_layout",
+        {
+            "facade": {"width_m": 1, "height_m": 1, "grid_spacing_m": 1},
+            "ies_path": str(ies_path),
+            "luminaire_type": "wall_washer",
+            "count": 1,
+            "setback_m": 2,
+            "mounting_height_m": 0.5,
+            "aim_height_m": 0.5,
+            "margin_m": 0.1,
+        },
+    )
+    assert result["ok"] is True
+    assert result["provenance"] == "external-facade-layout-proposal"
+    assert result["data"]["native_dialux"] is False
+    assert len(result["data"]["placements"]) == 1
+    assert result["data"]["placements"][0]["position_m"]["x"] == 2
+
+
+def test_facade_optimizer_tool_adjusts_only_external_aim_points(tmp_path):
+    ies_path = tmp_path / "wall-washer.ies"
+    ies_path.write_text(IES_FACADE, encoding="utf-8")
+    base = {
+        "facade": {"width_m": 1, "height_m": 1, "grid_spacing_m": 1},
+        "luminaires": [
+            {
+                "ies_path": str(ies_path),
+                "luminaire_type": "wall_washer",
+                "x_m": 2,
+                "y_m": 0,
+                "z_m": 0.5,
+                "aim_x_m": 0,
+                "aim_y_m": 0,
+                "aim_z_m": 0.5,
+            }
+        ],
+    }
+    baseline = dispatch("design_calculate_facade", base)
+    assert baseline["ok"] is True
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["design_optimize_facade"]["status"] == "implemented"
+    optimized = dispatch(
+        "design_optimize_facade",
+        {
+            **base,
+            "target_average_lux": baseline["data"]["average_vertical_lux"],
+            "minimum_uniformity_u0": 1.0,
+            "max_iterations": 2,
+            "aim_step_m": 0.5,
+        },
+    )
+    assert optimized["ok"] is True
+    assert optimized["provenance"] == "external-facade-optimization"
+    assert optimized["data"]["optimization_scope"] == "aim_points_only"
+    assert optimized["data"]["final"]["all_targets_met"] is True
+    assert optimized["data"]["native_dialux"] is False
+
+
+def test_dialux_select_tool_is_session_only_and_uses_allow_list(monkeypatch):
+    from dialux_mcp import handlers
+
+    seen = {}
+    def fake_select(**kwargs):
+        seen.update(kwargs)
+        return {"status": "tool_selected", "automation_id": kwargs["tool_id"]}
+
+    monkeypatch.setattr(handlers, "select_dialux_tool", fake_select)
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_select_tool"]["status"] == "partial"
+    result = dispatch("dialux_select_tool", {"tool_id": "LuminaireArrangementTool"})
+    assert result["ok"] is True
+    assert seen["tool_id"] == "LuminaireArrangementTool"
+    assert seen["user_confirmed"] is True
+    assert result["provenance"] == "local-user-session-ui-automation"
+
+
+def test_native_tool_action_requires_local_opt_in_and_is_reported_as_partial(monkeypatch, tmp_path):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_invoke_tool_action"]["status"] == "partial"
+
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
+    monkeypatch.delenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", raising=False)
+    blocked = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "LuminaireArrangementTool", "tool_action_id": "aid_DrawPoint"},
+    )
+    assert blocked["ok"] is False
+    assert blocked["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
+
+    seen = {}
+    def fake_invoke(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "native_tool_command_invoked",
+            "tool_id": kwargs["tool_id"],
+            "tool_action_id": kwargs["tool_action_id"],
+            "viewport_gesture_required": True,
+            "scene_interaction_completed": False,
+            "project_element_created": False,
+        }
+
+    monkeypatch.setenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", "1")
+    monkeypatch.setattr(handlers, "invoke_dialux_tool_action", fake_invoke)
+    result = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "LuminaireArrangementTool", "tool_action_id": "aid_DrawPoint"},
+    )
+    assert result["ok"] is True
+    assert result["provenance"] == "local-user-session-ui-automation"
+    assert seen["user_confirmed"] is True
+    assert result["data"]["scene_interaction_completed"] is False
+
+
+def test_native_report_render_action_has_a_distinct_allowlisted_tool_pair(monkeypatch, tmp_path):
+    from dialux_mcp import handlers
+
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", "1")
+    seen = {}
+    def fake_invoke(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "native_tool_command_invoked",
+            "tool_id": kwargs["tool_id"],
+            "tool_action_id": kwargs["tool_action_id"],
+            "report_view_ready": True,
+            "pdf_export_performed": False,
+        }
+
+    monkeypatch.setattr(handlers, "invoke_dialux_tool_action", fake_invoke)
+    result = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "OutputTreeTool", "tool_action_id": "aid_RenderProjectDocument"},
+    )
+    assert result["ok"] is True
+    assert seen["tool_id"] == "OutputTreeTool"
+    assert seen["tool_action_id"] == "aid_RenderProjectDocument"
+    assert result["data"]["report_view_ready"] is True
+    assert result["data"]["pdf_export_performed"] is False
+
+
+def test_project_tree_inspection_is_registered_as_read_only(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_project_tree"]["status"] == "partial"
+    assert tools["dialux_inspect_project_tree"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "project_tree_inspected",
+            "visible_node_count": 2,
+            "filters_active": True,
+            "nodes": [
+                {"label": "Site 1", "automation_id": "Site 1"},
+                {"label": "Furniture and objects", "automation_id": "Site 1_Furniture and objects"},
+            ],
+            "read_only": True,
+            "project_modified": False,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_project_tree", fake_inspect)
+    result = dispatch("dialux_inspect_project_tree", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["filters_active"] is True
+    assert seen["process_id"] == 31128
+
+
+def test_import_menu_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_import_menu"]["status"] == "partial"
+    assert tools["dialux_inspect_import_menu"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "import_menu_inspected",
+            "menu_path": "File > Import",
+            "option_count": 2,
+            "options": [
+                {"name": "IFC", "automation_id": "ImportIfc", "enabled": True},
+                {"name": "DWG/DXF", "automation_id": "ImportDwgDxf", "enabled": True},
+            ],
+            "import_started": False,
+            "project_modified": False,
+            "read_only": True,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_import_menu", fake_inspect)
+    result = dispatch("dialux_inspect_import_menu", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["import_started"] is False
+    assert seen["process_id"] == 31128
+
+
+def test_active_luminaire_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_active_luminaire"]["status"] == "partial"
+    assert tools["dialux_inspect_active_luminaire"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "active_luminaire_inspected",
+            "identity_texts": ["Dialight", "DuroSite LED", "LAE2MB3BNANNGN"],
+            "fields": {
+                "LuminaireIndex": "1",
+                "LuminaireLabel": "Wall washer",
+                "TotalLuminaireFlux_1": "4000",
+                "Load_1": "32",
+                "LightEfficiency_1": "125",
+            },
+            "selected_equipment": "Normal operation",
+            "read_only": True,
+            "placement_instance_verified": False,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_active_luminaire", fake_inspect)
+    result = dispatch("dialux_inspect_active_luminaire", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["placement_instance_verified"] is False
+    assert result["data"]["fields"]["TotalLuminaireFlux_1"] == "4000"
+    assert seen["process_id"] == 31128
+
+
+def test_report_save_menu_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_report_save_menu"]["status"] == "partial"
+    assert tools["dialux_inspect_report_save_menu"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "report_save_menu_inspected",
+            "report_viewer_confirmed": True,
+            "print_button_enabled": True,
+            "save_menu_expanded": True,
+            "format_option_count": 2,
+            "format_options": [
+                {"name": "PDF", "automation_id": "ExportPdf", "enabled": True},
+                {"name": "HTML", "automation_id": "ExportHtml", "enabled": True},
+            ],
+            "save_dialog_opened": False,
+            "file_written": False,
+            "read_only": True,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_report_save_menu", fake_inspect)
+    result = dispatch("dialux_inspect_report_save_menu", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["file_written"] is False
+    assert result["data"]["save_dialog_opened"] is False
+    assert seen["process_id"] == 31128
+
+
+def test_report_save_menu_tool_is_exposed_read_only():
+    from dialux_mcp import list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_report_save_menu"]["kind"] == "read"
+    assert tools["dialux_inspect_report_save_menu"]["status"] == "partial"

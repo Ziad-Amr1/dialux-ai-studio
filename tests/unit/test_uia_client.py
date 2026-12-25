@@ -123,3 +123,105 @@ def test_import_luminaire_file_rejects_unknown_extension(tmp_path, fake_env):
 
     with pytest.raises(client.UiaError):
         client.import_luminaire_file(unsupported)
+
+
+def test_select_tool_uses_exact_allowlisted_automation_id(fake_env):
+    result = client.select_tool("SpaceTool", process_id=31128)
+
+    assert result == {"ok": True, "action": "select-tool"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "select-tool"
+    assert argv[argv.index("-ToolId") + 1] == "SpaceTool"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_select_tool_rejects_unobserved_automation_id(fake_env):
+    with pytest.raises(client.UiaError, match="not allow-listed"):
+        client.select_tool("Save")
+
+
+def test_calculation_wait_is_bounded_and_passed_to_power_shell(fake_env):
+    client.calculate(wait_seconds=45, process_id=31128)
+
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "calculate"
+    assert argv[argv.index("-WaitSeconds") + 1] == "45"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_calculation_wait_rejects_unbounded_values(fake_env):
+    with pytest.raises(client.UiaError, match="between 1 and 600"):
+        client.calculate(wait_seconds=601)
+
+
+def test_invoke_tool_action_passes_only_an_owner_captured_pair(fake_env):
+    result = client.invoke_tool_action(
+        "LuminaireArrangementTool",
+        "aid_DrawPoint",
+        process_id=31128,
+        wait_seconds=45,
+    )
+
+    assert result == {"ok": True, "action": "invoke-tool-action"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "invoke-tool-action"
+    assert argv[argv.index("-ToolId") + 1] == "LuminaireArrangementTool"
+    assert argv[argv.index("-ToolActionId") + 1] == "aid_DrawPoint"
+    assert argv[argv.index("-WaitSeconds") + 1] == "45"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_invoke_tool_action_rejects_cross_tool_or_unverified_pairs(fake_env):
+    with pytest.raises(client.UiaError, match="not allow-listed"):
+        client.invoke_tool_action("SpaceTool", "aid_DrawPoint")
+    with pytest.raises(client.UiaError, match="approved actions"):
+        client.invoke_tool_action("IfcExportTool", "aid_ExportIfc")
+
+
+def test_project_tree_inspection_is_a_read_only_action(fake_env):
+    result = client.inspect_project_tree(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-project-tree"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-project-tree"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-ToolActionId" not in argv
+
+
+def test_import_menu_inspection_is_read_only(fake_env):
+    result = client.inspect_import_menu(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-import-menu"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-import-menu"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-FilePath" not in argv
+
+
+def test_active_luminaire_inspection_is_read_only(fake_env):
+    result = client.inspect_active_luminaire(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-active-luminaire"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-active-luminaire"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-ToolActionId" not in argv
+
+
+def test_report_save_menu_inspection_is_read_only(fake_env):
+    result = client.inspect_report_save_menu(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-report-save-menu"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-report-save-menu"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-FilePath" not in argv
+
+
+def test_report_save_menu_action_is_in_the_client_allow_list(fake_env):
+    result = client.inspect_report_save_menu(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-report-save-menu"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-report-save-menu"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
