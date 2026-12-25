@@ -85,16 +85,27 @@ This update records the implemented repository work without rewriting the earlie
 
 | Stage | Implemented in the current feature branch | Remaining acceptance gate |
 |---|---|---|
-| 1. Native UI control | Added `dialux_select_tool`: exact allow-listed AutomationId, unique enabled TabItem requirement, SelectionItemPattern invocation and selected-state read-back. The nine tool IDs come from owner-provided evo 14.1 UIA captures. | Run on the owner's interactive Windows desktop and verify each intended tab can be selected from the expected mode. This is session UI selection only; 3D viewport geometry editing is still unsupported. |
+| 1. Native UI control | Added `dialux_select_tool` plus `dialux_invoke_tool_action`: exact allow-listed tool/action pairs, unique enabled TabItem, selected-state check, unique enabled descendant Button and exact build/path checks. | Owner-run on a disposable copy: arm a Space or LuminaireArrangement command, perform a small viewport gesture manually, and verify the new object in Project Tree. The agent still does not generate viewport coordinates or perform the gesture. |
 | 2. Facade design workflow | Added `design_propose_facade_layout`: explicit facade row positions/aim points plus external vertical illuminance evaluation using user-supplied Type-C IES photometry. | Validate against real vendor asymmetric IES files and facade orientation/C0 conventions. No fixture is inserted into the DIALux model. |
 | 3. Native calculation | Hardened `dialux_run_calculation`: opt-in, exact executable build, one process, exact active document path inside the workspace working-copies folder, unique enabled Calculate button, bounded button lifecycle observation. | Owner-run test on a disposable copy; confirm actual calculation completion, export a native PDF, parse and validate native values. Button state alone is not completion evidence. |
 | 4. Iteration | Added `design_optimize_facade`: bounded coordinate search over aim points against external average illuminance, U0 and hotspot targets. | Validate external results against a native DIALux calculation/report. A native calculate → native result read-back → native scene update loop is not implemented. |
 
 ### Explicitly out of scope until verified
 
-- Native creation/modification of spaces, calculation surfaces or room geometry.
-- Native luminaire insertion, placement, rotation or aiming in the 3D viewport.
-- Automatic native save, report rendering, PDF export or IFC export.
+- Completing native Space/geometry/luminaire creation after the draw command has been armed; viewport gesture and object read-back remain manual.
+- Native luminaire rotation/aiming and calculation-surface configuration.
+- Automatic PDF save and IFC export. The OutputTree report preview can now be rendered and checked, but saving remains manual.
+- Automatic IFC wizard completion. evo 14.1 supports multi-IFC import with shared coordinates; the step-specific dialog controls still need owner UIA evidence.
 - Automatic retry/optimization against native DIALux results.
 
 These remain blocked because the supplied UIA evidence exposes the tool panels but does not provide a verified geometry interaction surface or post-action object read-back. Do not replace these gates with guessed screen coordinates or generic clicks.
+
+
+### Additional native UI bridge increment — owner-evidence based
+
+Added `dialux_invoke_tool_action` using only exact pairs observed in the owner-provided evo 14.1 UIA captures:
+- SpaceTool: rectangle, circle and polygon contour commands.
+- LuminaireArrangementTool: rectangle, polygon, circle, line and individual point commands.
+- OutputTreeTool: native report render command.
+
+Every action requires the local `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in, exact build `5.14.1.2`, exactly one DIALux process, the active project path under `DIALUX_AI_WORKSPACE/working-copies`, a selected parent tab and a unique enabled descendant button. The action is not a generic clicker. Native draw commands only arm DIALux's tool mode; a human viewport gesture and native object read-back are still acceptance gates. Report rendering checks the viewer and Print button but does not save a PDF.
