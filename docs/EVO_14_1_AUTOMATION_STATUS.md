@@ -52,6 +52,7 @@ MCP tool: \`dialux_evo_version\`
 | Render native report preview | Partial: `OutputTreeTool/aid_RenderProjectDocument` invoked and native viewer + enabled Print button checked; no PDF is saved |
 | Inspect native Project Tree | Partial: read-only visible ListItem labels/AutomationIds and expansion indicators after `ProjectTreeTool` is selected; warns when filters are active, does not expand or clear them |
 | Inspect File > Import | Partial: expands the File and Import menus and lists visible import options; does not select a format, choose a file or import a model |
+| Inspect active luminaire panel | Partial: reads visible active/catalog luminaire identity and photometric fields (index, label, flux, load, efficacy, equipment); does not prove an instance is placed |
 | Invoke native DIALux calculation | Partial: opt-in trigger checks exact build, active project path under the workspace working-copies folder, and a unique enabled button; observes button lifecycle only |
 | Verify native calculation completion/results | Not implemented: native PDF export/read-back is still required for result evidence |
 | Export native results and lighting IFC automatically | Not implemented |
@@ -140,3 +141,6 @@ Select `ProjectTreeTool` first. The tool reads the current `FilterTreeListBox` L
 
 
 MCP tool: `dialux_inspect_import_menu` reads the visible child MenuItems under File > Import. It is a discovery action only. It does not select IFC or open the import wizard. The wizard should be mapped on the disposable copy one dialog at a time; the Finish/commit action must not be invoked until the selected IFC files, processing method and reflectance options have been checked.
+
+
+MCP tool: `dialux_inspect_active_luminaire` reads the expanded LuminaireArrangementTool active-luminaire and Photometric data panels. It returns the text identity and visible values for LuminaireIndex, LuminaireLabel, TotalLuminaireFlux_1, Load_1 and LightEfficiency_1, plus the selected equipment name if the ComboBox selection is exposed. The source UIA capture labels this section “Active luminaire”, so the result describes the active/catalog definition. It is not an instance-placement read-back and must not be used as proof of scene insertion.
