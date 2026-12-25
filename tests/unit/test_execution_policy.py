@@ -10,8 +10,12 @@ from dialux_mcp.tool_schemas import TOOL_SCHEMAS
 
 def test_read_and_session_actions_need_no_confirmation(monkeypatch):
     monkeypatch.delenv("DIALUX_AI_WORKSPACE", raising=False)
-    assert authorize_tool("catalog_search_local", {}, status="implemented", kind="read") == {}
-    assert authorize_tool("dialux_select_mode", {"mode": "OutputMode"}, status="partial", kind="action") == {
+    assert (
+        authorize_tool("catalog_search_local", {}, status="implemented", kind="read") == {}
+    )
+    assert authorize_tool(
+        "dialux_select_mode", {"mode": "OutputMode"}, status="partial", kind="action"
+    ) == {
         "mode": "OutputMode",
         "user_confirmed": True,
     }
