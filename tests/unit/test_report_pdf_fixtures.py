@@ -11,7 +11,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def _materialize(name: str, tmp_path: Path) -> Path:
-    encoded = (FIXTURES / f"{name}.pdf.b64").read_text(encoding="ascii")
+    encoded = (FIXTURES / f"{name}.pdf.b64").read_text(encoding="ascii").strip()
     target = tmp_path / f"{name}.pdf"
     target.write_bytes(base64.b64decode(encoded, validate=True))
     return target
