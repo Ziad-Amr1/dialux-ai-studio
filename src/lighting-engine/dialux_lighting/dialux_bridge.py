@@ -232,6 +232,64 @@ def select_dialux_tool(
     }
 
 
+def invoke_dialux_tool_action(
+    *,
+    tool_id: str,
+    tool_action_id: str,
+    user_confirmed: bool,
+    process_id: int | None = None,
+    wait_seconds: int = 30,
+) -> dict[str, Any]:
+    """Invoke one captured DIALux tool-panel command on a verified disposable copy.
+
+    Drawing and placement commands only arm the corresponding DIALux interaction mode.
+    The 3D viewport gesture and native object read-back are deliberately not synthesized.
+    The OutputTree render action may report that the native preview is ready, but does not
+    save or export a PDF.
+    """
+    if not user_confirmed:
+        raise DialuxBridgeError(
+            "user_confirmed=true is required before invoking a native DIALux UI command"
+        )
+    if (
+        isinstance(wait_seconds, bool)
+        or not isinstance(wait_seconds, int)
+        or not 1 <= wait_seconds <= 600
+    ):
+        raise DialuxBridgeError("wait_seconds must be an integer between 1 and 600")
+    try:
+        from dialux_uia import DIALUX_TOOL_ACTIONS, UiaError, invoke_tool_action
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    if tool_id not in DIALUX_TOOL_ACTIONS:
+        raise DialuxBridgeError(f"tool does not expose approved actions: {tool_id}")
+    if tool_action_id not in DIALUX_TOOL_ACTIONS[tool_id]:
+        raise DialuxBridgeError(
+            f"action {tool_action_id!r} is not allow-listed for tool {tool_id!r}"
+        )
+    try:
+        result = invoke_tool_action(
+            tool_id,
+            tool_action_id,
+            process_id=process_id,
+            wait_seconds=wait_seconds,
+        )
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux tool action could not be invoked"))
+        )
+    action = result.get("tool_action", {})
+    action["project_element_created"] = False
+    action["project_write_verified"] = False
+    action["native_project_change_verified"] = False
+    return {
+        "status": "native_tool_command_invoked",
+        **action,
+    }
+
+
 def run_dialux_calculation(
     *,
     user_confirmed: bool,
