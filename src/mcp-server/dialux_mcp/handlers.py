@@ -28,8 +28,6 @@ from dialux_lighting import (
     build_rgb_gldf,
     calculate_facade_grid,
     calculate_horizontal_grid,
-    optimize_facade_aiming,
-    propose_facade_layout,
     dump_dialux_ui,
     edit_plan,
     import_luminaire_file,
@@ -41,8 +39,10 @@ from dialux_lighting import (
     load_plan,
     new_plan,
     open_dialux_working_copy,
+    optimize_facade_aiming,
     parse_requirements,
     prepare_dialux_import_handoff,
+    propose_facade_layout,
     propose_layout,
     run_dialux_calculation,
     save_plan,
@@ -660,14 +660,20 @@ def build_registry() -> dict[str, ToolDefinition]:
             "read",
             "implemented",
             _handle_propose_facade_layout,
-            "Generate explicit facade luminaire positions and aim points, then evaluate them externally",
+            (
+                "Generate explicit facade luminaire positions and aim points, then "
+                "evaluate them externally"
+            ),
         ),
         ToolDefinition(
             "design_optimize_facade",
             "read",
             "implemented",
             _handle_optimize_facade,
-            "Iteratively adjust facade aim points against external illuminance targets; no DIALux writes",
+            (
+                "Iteratively adjust facade aim points against external illuminance targets; "
+                "no DIALux writes"
+            ),
         ),
         ToolDefinition(
             "dialux_evo_version",
