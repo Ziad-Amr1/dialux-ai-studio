@@ -84,10 +84,26 @@ def authorize_tool(
         args["user_confirmed"] = True
         return args
 
-    if name in {"facade_build_rgb_gldf", "dialux_prepare_import_handoff"}:
+    output_fields = {
+        "facade_build_rgb_gldf": "output_path",
+        "dialux_prepare_import_handoff": "output_manifest_path",
+        "lighting_plan_create": "output_path",
+        "lighting_plan_edit": "output_path",
+    }
+    if name in output_fields:
         root = _workspace()
-        field = "output_path" if name == "facade_build_rgb_gldf" else "output_manifest_path"
+        field = output_fields[name]
         args[field] = _new_output(args.get(field), root, field)
+        return args
+
+    if name == "dialux_run_calculation":
+        if os.environ.get("DIALUX_AI_ALLOW_CALCULATION") != "1":
+            raise ExecutionPolicyError(
+                "native calculation is not yet verified; enable "
+                "DIALUX_AI_ALLOW_CALCULATION=1 locally to allow it"
+            )
+        _workspace()
+        args["user_confirmed"] = True
         return args
 
     if name == "dialux_launch":

@@ -22,22 +22,28 @@ from dialux_lighting import (
     LayoutError,
     LuminaireConfiguration,
     LuminaireInstance,
+    PlanError,
     RequirementError,
     RgbChannel,
     build_rgb_gldf,
     calculate_facade_grid,
     calculate_horizontal_grid,
     dump_dialux_ui,
+    edit_plan,
     import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
+    load_plan,
+    new_plan,
     open_dialux_working_copy,
     parse_requirements,
     prepare_dialux_import_handoff,
     propose_layout,
+    run_dialux_calculation,
+    save_plan,
     search_local_catalog,
     select_dialux_mode,
     validate_gldf_package,
@@ -55,7 +61,6 @@ WRITE_TOOLS = frozenset(
         "dialux_apply_facade_design",
         "dialux_configure_luminaire",
         "dialux_configure_calculation",
-        "dialux_run_calculation",
         "design_apply_proposal",
         "dialux_restore_backup",
     }
@@ -422,6 +427,51 @@ def _handle_propose_material_plan(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "approval-gated-material-plan")
 
 
+def _plan_result(plan: dict[str, Any], path: str) -> dict[str, Any]:
+    return _ok({"path": path, "plan": plan}, "external-lighting-plan")
+
+
+def _handle_plan_create(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        plan = new_plan(str(args["name"]), args["room"], args.get("luminaires"))
+        path = save_plan(plan, str(args["output_path"]))
+    except (PlanError, KeyError, TypeError) as exc:
+        return _err("LIGHTING_PLAN_ERROR", str(exc))
+    return _plan_result(plan, path)
+
+
+def _handle_plan_edit(args: dict[str, Any]) -> dict[str, Any]:
+    operations = args.get("operations")
+    if not isinstance(operations, list) or not operations:
+        return _err("INVALID_ARGUMENTS", "non-empty operations list is required")
+    try:
+        plan = edit_plan(load_plan(str(args["plan_path"])), operations)
+        path = save_plan(plan, str(args["output_path"]))
+    except (PlanError, KeyError, TypeError) as exc:
+        return _err("LIGHTING_PLAN_ERROR", str(exc))
+    return _plan_result(plan, path)
+
+
+def _handle_plan_read(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        path = str(args["plan_path"])
+        plan = load_plan(path)
+    except (PlanError, KeyError) as exc:
+        return _err("LIGHTING_PLAN_ERROR", str(exc))
+    return _plan_result(plan, path)
+
+
+def _handle_run_calculation(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = run_dialux_calculation(
+            user_confirmed=bool(args.get("user_confirmed", False)),
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_CALCULATION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
 def _unsupported(name: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     def handler(args: dict[str, Any]) -> dict[str, Any]:
         return _err(
@@ -586,6 +636,40 @@ def build_registry() -> dict[str, ToolDefinition]:
             "implemented",
             _handle_external_calculation,
             "Calculate direct horizontal illuminance from local IES files (not native DIALux)",
+        ),
+        ToolDefinition(
+            "lighting_plan_create",
+            "write",
+            "implemented",
+            _handle_plan_create,
+            "Create an external lighting plan (room and luminaires); not a DIALux project",
+        ),
+        ToolDefinition(
+            "lighting_plan_edit",
+            "write",
+            "implemented",
+            _handle_plan_edit,
+            (
+                "Place, move, rotate, aim or remove luminaires in an external lighting plan "
+                "and save a new revision; does not edit the DIALux 3D scene"
+            ),
+        ),
+        ToolDefinition(
+            "lighting_plan_read",
+            "read",
+            "implemented",
+            _handle_plan_read,
+            "Read an external lighting plan",
+        ),
+        ToolDefinition(
+            "dialux_run_calculation",
+            "action",
+            "partial",
+            _handle_run_calculation,
+            (
+                "Press DIALux's calculation button on a working copy; does not wait for or "
+                "verify completion"
+            ),
         ),
     ]
     for name in sorted(WRITE_TOOLS):

@@ -11,6 +11,7 @@
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
+    calculate   press the calculation button, on a working copy only (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
 
@@ -21,7 +22,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy','import-luminaire')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$FilePath,
@@ -138,7 +139,7 @@ try {
     }
     New-Item -ItemType Directory -Force -Path $workPath | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-    $target = Join-Path $workPath ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
+    $target = Join-Path $workPath (([System.IO.Path]::GetFileNameWithoutExtension($src)) + "_copy_$stamp.evo")
     if (Test-Path -LiteralPath $target) { throw "WORKING_COPY_ALREADY_EXISTS: $target" }
     Copy-Item -LiteralPath $src -Destination $target
     $before = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
@@ -251,6 +252,45 @@ try {
       verification = 'file_dialog_closed_only'
       note = 'Verify the luminaire appears in the DIALux catalog; no fixture was placed and no calculation was run.'
     }
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 6 -Compress
+    exit 0
+  }
+
+  if ($Action -eq 'calculate') {
+    # Fails closed: every precondition must hold before anything is pressed.
+    if ($env:DIALUX_AI_ALLOW_CALCULATION -ne '1') { throw 'CALCULATION_NOT_ENABLED' }
+    if (-not $env:DIALUX_AI_WORKSPACE) { throw 'WORKSPACE_NOT_CONFIGURED' }
+    if ($procs.Count -gt 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+    $target = $procs[0]
+    $version = [string](Get-Item -LiteralPath $target.Path).VersionInfo.FileVersion
+    if ($version.Trim() -ne '5.14.1.2') { throw "VERSION_UNSUPPORTED: $version" }
+
+    $title = [string]$target.MainWindowTitle
+    if ($title -notmatch '([^\\/]+_copy_\d{8}_\d{6}\.evo)') {
+      throw 'NOT_A_WORKING_COPY: open the project with open-copy first'
+    }
+    $copyName = $Matches[1]
+    $copyPath = Join-Path (Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies') $copyName
+    if (-not (Test-Path -LiteralPath $copyPath -PathType Leaf)) {
+      throw "NOT_A_WORKING_COPY: $copyName is not in the workspace working-copies folder"
+    }
+
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CommonCalculationButton')
+    $buttons = @()
+    foreach ($window in @(Get-ProcessWindows $target.Id)) {
+      foreach ($found in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
+        $buttons += $found
+      }
+    }
+    if ($buttons.Count -ne 1) { throw "CALCULATION_BUTTON_NOT_UNIQUE: found $($buttons.Count)" }
+    if (-not $buttons[0].Current.IsEnabled) { throw 'CALCULATION_BUTTON_DISABLED' }
+    Invoke-UIAElement $buttons[0]
+    $result.calculation = @{ process_id = $target.Id; working_copy = $copyName }
     $result.ok = $true
     $result | ConvertTo-Json -Depth 6 -Compress
     exit 0

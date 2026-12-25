@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 ALLOWED_ACTIONS = frozenset(
-    {"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire"}
+    {"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire",
+     "calculate"}
 )
 LUMINAIRE_FILE_SUFFIXES = frozenset({".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"})
 DIALUX_MODES = (
@@ -159,6 +160,11 @@ def open_copy(evo: str | Path, **kwargs) -> dict:
 def version(**kwargs) -> dict:
     """Read the running DIALux executable file version without changing the UI."""
     return run_action("version", **kwargs)
+
+
+def calculate(**kwargs) -> dict:
+    """Invoke the native calculation button on a disposable working copy."""
+    return run_action("calculate", **kwargs)
 
 
 def import_luminaire_file(file_path: str | Path, **kwargs) -> dict:

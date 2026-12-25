@@ -31,6 +31,7 @@ from .dialux_bridge import (
     launch_dialux,
     open_dialux_working_copy,
     prepare_dialux_import_handoff,
+    run_dialux_calculation,
     select_dialux_mode,
 )
 from .facade import (
@@ -42,6 +43,7 @@ from .facade import (
 from .gldf import GldfError, RgbChannel, build_rgb_gldf, validate_gldf_package
 from .layout import PROVENANCE as PROPOSAL_PROVENANCE
 from .layout import Area, LayoutError, Placement, Proposal, propose_layout
+from .plan import PlanError, edit_plan, load_plan, new_plan, save_plan
 from .requirements import LEVELS, METRICS, Requirement, RequirementError, parse_requirements
 
 __all__ = [
@@ -92,4 +94,10 @@ __all__ = [
     "parse_photometry",
     "parse_requirements",
     "propose_layout",
+    "PlanError",
+    "edit_plan",
+    "load_plan",
+    "new_plan",
+    "save_plan",
+    "run_dialux_calculation",
 ]

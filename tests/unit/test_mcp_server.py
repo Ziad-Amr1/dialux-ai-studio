@@ -37,15 +37,10 @@ def test_mcp_schemas_are_closed_objects():
         assert schema["additionalProperties"] is False
 
 
-def test_native_calculation_remains_planned_and_gated():
+def test_native_calculation_is_partial_and_gated():
     native = REGISTRY["dialux_run_calculation"]
-    assert native.status == "planned"
-    assert native.kind == "write"
-    assert native.handler is not None
-    result = native.handler({})
-    assert result["ok"] is False
-    assert result["error"]["code"] == "CAPABILITY_UNSUPPORTED"
-
+    assert native.status == "partial"
+    assert native.kind == "action"
 
 def test_mcp_v2_server_registers_list_and_call_handlers():
     from dialux_mcp.server import create_server

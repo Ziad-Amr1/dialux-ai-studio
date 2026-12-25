@@ -55,7 +55,7 @@ def test_luminaire_variant_tool_keeps_photometry_unchanged():
 def test_native_calculation_stays_gated():
     result = dispatch("dialux_run_calculation", {})
     assert result["ok"] is False
-    assert result["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+    assert result["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
 
 IES_FACADE = """IESNA:LM-63-2002
 [MANUFAC] Synthetic Wall Washer
@@ -112,7 +112,7 @@ def test_facade_and_dialux_handoff_tools_are_registered():
     assert tools["facade_build_rgb_gldf"]["status"] == "implemented"
     assert tools["dialux_prepare_import_handoff"]["status"] == "implemented"
     assert tools["dialux_launch"]["status"] == "partial"
-    assert tools["dialux_run_calculation"]["status"] == "planned"
+    assert tools["dialux_run_calculation"]["status"] == "partial"
 
 
 def test_rgb_gldf_handler_rejects_incomplete_channels(tmp_path, monkeypatch):
@@ -168,7 +168,7 @@ def test_facade_rgb_and_dialux_ui_tool_statuses_are_truthful():
     assert tools["dialux_select_mode"]["status"] == "partial"
     assert tools["dialux_ui_status"]["status"] == "partial"
     assert tools["dialux_ui_dump"]["status"] == "partial"
-    assert tools["dialux_run_calculation"]["status"] == "planned"
+    assert tools["dialux_run_calculation"]["status"] == "partial"
 
 
 def test_native_report_reader_is_registered_and_rejects_missing_pdf():
