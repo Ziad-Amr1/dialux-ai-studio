@@ -22,6 +22,7 @@ ALLOWED_ACTIONS = frozenset(
     {
         "status", "version", "modes", "dump", "select-mode", "select-tool",
         "open-copy", "import-luminaire", "calculate", "invoke-tool-action",
+        "inspect-project-tree",
     }
 )
 DIALUX_TOOL_IDS = frozenset(
@@ -270,3 +271,8 @@ def calculate(*, wait_seconds: int = 30, **kwargs) -> dict:
 def import_luminaire_file(file_path: str | Path, **kwargs) -> dict:
     """Submit a supported local photometry file through DIALux File > Import."""
     return run_action("import-luminaire", file_path=file_path, **kwargs)
+
+
+def inspect_project_tree(**kwargs) -> dict:
+    """Read currently visible DIALux Project Tree items; does not expand or edit the model."""
+    return run_action("inspect-project-tree", **kwargs)
