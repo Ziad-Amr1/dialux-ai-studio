@@ -31,6 +31,7 @@ from dialux_lighting import (
     dump_dialux_ui,
     edit_plan,
     import_luminaire_file,
+    inspect_dialux_active_luminaire,
     inspect_dialux_import_menu,
     inspect_dialux_project_tree,
     inspect_dialux_ui,
@@ -406,6 +407,16 @@ def _handle_import_luminaire_file(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "local-user-session-ui-automation")
 
 
+def _handle_dialux_inspect_active_luminaire(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_active_luminaire(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_ACTIVE_LUMINAIRE_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
 def _handle_dialux_inspect_import_menu(args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = inspect_dialux_import_menu(
@@ -763,6 +774,16 @@ def build_registry() -> dict[str, ToolDefinition]:
                 "Arm captured DIALux draw commands or render the native report "
                 "preview on a verified disposable copy; viewport placement and "
                 "PDF export are not performed"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_active_luminaire",
+            "read",
+            "partial",
+            _handle_dialux_inspect_active_luminaire,
+            (
+                "Read active luminaire product identity and photometry fields from the selected "
+                "LuminaireArrangementTool panel; does not place or edit a luminaire instance"
             ),
         ),
         ToolDefinition(
