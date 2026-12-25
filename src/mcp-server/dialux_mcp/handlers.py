@@ -33,6 +33,7 @@ from dialux_lighting import (
     import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
+    inspect_dialux_project_tree,
     invoke_dialux_tool_action,
     launch_dialux,
     load_catalog,
@@ -404,6 +405,16 @@ def _handle_import_luminaire_file(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "local-user-session-ui-automation")
 
 
+def _handle_dialux_inspect_project_tree(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_project_tree(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_PROJECT_TREE_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
 def _handle_dialux_version(args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = inspect_dialux_version()
@@ -741,6 +752,16 @@ def build_registry() -> dict[str, ToolDefinition]:
                 "Arm captured DIALux draw commands or render the native report "
                 "preview on a verified disposable copy; viewport placement and "
                 "PDF export are not performed"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_project_tree",
+            "read",
+            "partial",
+            _handle_dialux_inspect_project_tree,
+            (
+                "Read visible Project Tree nodes from the selected native DIALux ProjectTreeTool; "
+                "does not expand, clear filters or modify the project"
             ),
         ),
         ToolDefinition(
