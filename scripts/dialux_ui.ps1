@@ -213,7 +213,14 @@ try {
       $openButton = $null
       foreach ($button in $buttons) {
         if ($button.Current.IsEnabled -and
-            $button.Current.Name -match '^(Open|فتح|Öffnen|Abrir|Ouvrir)    Invoke-UIAElement $openButton
+            $button.Current.Name -match '^(Open|فتح|Öffnen|Abrir|Ouvrir)$') {
+          $openButton = $button
+          break
+        }
+      }
+    }
+    if ($null -eq $openButton) { throw 'OPEN_DIALOG_BUTTON_NOT_FOUND' }
+    Invoke-UIAElement $openButton
 
     $dialogClosed = $false
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
