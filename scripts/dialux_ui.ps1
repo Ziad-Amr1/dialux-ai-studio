@@ -14,6 +14,7 @@
     select-tool  select one captured, allow-listed tool tab (session UI only)
     invoke-tool-action arm one captured UI command on a verified workspace copy (opt-in)
     inspect-project-tree read visible Project Tree entries (read-only; tool must be selected)
+    inspect-import-menu expand File > Import and list available formats (no import is started)
     calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
@@ -25,7 +26,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','open-copy','import-luminaire','calculate')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','inspect-project-tree','inspect-import-menu','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$FilePath,
@@ -191,6 +192,85 @@ try {
     exit 0
   }
 
+
+  if ($Action -eq 'inspect-import-menu') {
+    if ($procs.Count -ne 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $target = $procs[0]
+    $windows = @(Get-ProcessWindows $target.Id)
+
+    $fileCandidates = @(Find-ElementsById $windows 'File')
+    $fileMenus = @($fileCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem
+    })
+    if ($fileMenus.Count -ne 1) {
+      throw "FILE_MENU_NOT_UNIQUE: found $($fileMenus.Count) menu items"
+    }
+    $fileMenu = $fileMenus[0]
+    if (-not $fileMenu.Current.IsEnabled) { throw 'FILE_MENU_DISABLED' }
+    $fileExpand = $null
+    if (-not $fileMenu.TryGetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$fileExpand)) {
+      throw 'FILE_MENU_EXPAND_PATTERN_UNAVAILABLE'
+    }
+    if ($fileExpand.Current.ExpandCollapseState -eq
+        [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+      $fileExpand.Expand()
+      Start-Sleep -Milliseconds 150
+    }
+
+    $importCandidates = @(Find-ElementsById @($fileMenu) 'Import')
+    $importItems = @($importCandidates | Where-Object {
+      $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem
+    })
+    if ($importItems.Count -ne 1) {
+      throw "IMPORT_MENU_NOT_UNIQUE: found $($importItems.Count) menu items under File"
+    }
+    $importMenu = $importItems[0]
+    if (-not $importMenu.Current.IsEnabled) { throw 'IMPORT_MENU_DISABLED' }
+    $importExpand = $null
+    if (-not $importMenu.TryGetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$importExpand)) {
+      throw 'IMPORT_MENU_EXPAND_PATTERN_UNAVAILABLE'
+    }
+    if ($importExpand.Current.ExpandCollapseState -eq
+        [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+      $importExpand.Expand()
+      Start-Sleep -Milliseconds 250
+    }
+
+    $menuItems = $importMenu.FindAll(
+      [System.Windows.Automation.TreeScope]::Descendants,
+      (New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::MenuItem))
+    )
+    $options = New-Object System.Collections.Generic.List[object]
+    foreach ($item in $menuItems) {
+      $options.Add(@{
+        name = [string]$item.Current.Name
+        automation_id = [string]$item.Current.AutomationId
+        enabled = [bool]$item.Current.IsEnabled
+        class_name = [string]$item.Current.ClassName
+      })
+    }
+    $result.import_menu = @{
+      process_id = $target.Id
+      menu_path = 'File > Import'
+      expanded = $true
+      option_count = $options.Count
+      options = $options.ToArray()
+      import_started = $false
+      project_modified = $false
+      read_only = $true
+      note = 'Only the menu was expanded and inspected. No import option was selected and no file was opened.'
+    }
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 8 -Compress
+    exit 0
+  }
 
   if ($Action -eq 'inspect-project-tree') {
     if ($procs.Count -ne 1) {
