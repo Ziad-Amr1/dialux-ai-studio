@@ -225,6 +225,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         },
         ("tool_id",),
     ),
+    "dialux_inspect_project_tree": _object({"process_id": _integer(1)}),
     "dialux_invoke_tool_action": _object(
         {
             "tool_id": DIALUX_TOOL_ID,
