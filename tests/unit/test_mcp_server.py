@@ -44,3 +44,11 @@ def test_native_calculation_remains_planned_and_gated():
     result = native.handler({})
     assert result["ok"] is False
     assert result["error"]["code"] == "CAPABILITY_UNSUPPORTED"
+
+
+def test_mcp_v2_server_registers_list_and_call_handlers():
+    from dialux_mcp.server import create_server
+
+    server = create_server()
+    assert server.get_request_handler("tools/list") is not None
+    assert server.get_request_handler("tools/call") is not None
