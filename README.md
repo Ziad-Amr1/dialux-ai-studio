@@ -2,7 +2,7 @@
 
 AI automation and MCP integration layer for **DIALux evo** — *pre-alpha; local lighting tools and stdio MCP server.*
 
-> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external horizontal and facade calculations, facade layout proposals, bounded external aim-point optimization, editable external lighting plans, IFC material inspection and native PDF report parsing. Its UIA bridge can inspect DIALux, select captured allow-listed tool tabs, open a disposable working copy and submit a local photometry file through File > Import when catalog-import is enabled. An opt-in native calculation action can press the uniquely identified calculation button on an exact-path-verified working copy and observe a possible disabled-to-enabled button lifecycle; this does **not** verify successful calculation or native result values. It still cannot place or aim luminaires in the DIALux 3D scene, create native calculation surfaces, or export native reports automatically.
+> **Honest status:** the repository includes external lighting calculations and facade optimization, local photometry tools, IFC material inspection, native PDF report parsing, and a guarded DIALux UIA bridge. On an exact-path-verified disposable copy, it can select captured DIALux tools, arm allow-listed SpaceTool/LuminaireArrangementTool commands, and invoke native report rendering. Draw commands still require a viewport gesture; the agent does not claim a space or luminaire was created. The native report preview can be checked for readiness, but PDF saving remains manual. Native calculation can be invoked after a separate local opt-in and its button lifecycle observed; successful calculation and result values remain unverified.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
 
 ## Target
@@ -34,11 +34,12 @@ python scripts/run_dialux_mcp.py
 
 For development and tests, install `python -m pip install -e ".[dev]"`.
 
-The server uses stdio. Read-only and session actions run automatically. File-writing tools are
-available through the shared dispatcher only when their outputs are new files inside the
-configured `DIALUX_AI_WORKSPACE`. The original-project override is disabled. Set the workspace
-before using generated-file or working-copy tools; DIALux launch and global catalog import
-remain opt-in local actions.
+The server uses stdio. Read-only and ordinary session actions run automatically. File-writing
+tools are available through the shared dispatcher only when their outputs are new files inside
+the configured `DIALUX_AI_WORKSPACE`. The original-project override is disabled. Native draw
+commands require both a disposable copy and `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1`; they arm
+the DIALux tool command but do not automate the 3D viewport gesture. DIALux launch, global
+catalog import and native calculation remain separately gated local actions.
 
 ## CLI
 After installation with `pip install -e .`:
@@ -60,6 +61,9 @@ dialux-ai call dialux_import_luminaire_file --arguments-file import-luminaire.js
 # MCP: dialux_evo_version checks the running DIALux build (read-only)
 # File-writing tools require DIALUX_AI_WORKSPACE; outputs must be new files inside it.
 # Luminaire import requires DIALUX_AI_ALLOW_CATALOG_IMPORT=1; set process_id if multiple DIALux instances run.
+# Native draw/report-preview actions require DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1 and a disposable workspace copy.
+# dialux_invoke_tool_action may arm a SpaceTool/LuminaireArrangementTool command or render the report preview;
+# it does not place geometry, complete the viewport gesture or save a PDF.
 # Inspect IFC materials and current explicit reflectance values (read-only)
 python scripts/dialux_ai.py call bim_inspect_ifc_materials --arguments '{\"ifc_path\": \"C:/projects/model.ifc\"}'
 # Produce an approval-only material/reflectance proposal (no changes are applied)
@@ -71,9 +75,11 @@ placement proposals, facade layout generation, external facade vertical-illumina
 calculation, and bounded facade aim-point optimization against explicit targets. The facade
 optimizer changes aim points only; it does not change fixture positions or write to DIALux.
 RGB GLDF packages require measured channel photometries and SPDs. The supported DIALux
-handoff uses IFC/GLDF file exchange plus guarded local UI actions. Native calculation-button
-invocation is opt-in and reports only the UI lifecycle signal; result verification still
-requires the native DIALux report. Results are never mislabelled as native DIALux calculations.
+handoff uses IFC/GLDF file exchange plus guarded local UI actions. Captured native draw commands
+can be armed on a disposable copy, and the native report preview can be rendered and checked;
+viewport placement and PDF saving remain manual. Native calculation-button invocation is
+opt-in and reports only the UI lifecycle signal; result verification still requires the native
+DIALux report. Results are never mislabelled as native DIALux calculations.
 
 ## Reproduce the environment audit (read-only)
 ```powershell
