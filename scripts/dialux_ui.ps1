@@ -68,13 +68,13 @@ function Find-ElementById($windows, [string]$automationId) {
 function Find-ElementsById($windows, [string]$automationId) {
   $cond = New-Object System.Windows.Automation.PropertyCondition(
     [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $automationId)
-  $matches = New-Object System.Collections.Generic.List[object]
+  $foundElements = New-Object System.Collections.Generic.List[object]
   foreach ($window in $windows) {
     if ($null -eq $window) { continue }
     $found = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
-    foreach ($element in $found) { $matches.Add($element) }
+    foreach ($element in $found) { $foundElements.Add($element) }
   }
-  return $matches.ToArray()
+  return $foundElements.ToArray()
 }
 function Find-MenuItemByName($windows, [string]$name) {
   $typeCond = New-Object System.Windows.Automation.PropertyCondition(
