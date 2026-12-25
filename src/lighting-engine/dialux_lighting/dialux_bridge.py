@@ -179,6 +179,28 @@ def inspect_dialux_ui() -> dict[str, Any]:
         raise DialuxBridgeError(str(exc)) from exc
 
 
+def inspect_dialux_project_tree(*, process_id: int | None = None) -> dict[str, Any]:
+    """Read visible native Project Tree nodes without expanding or editing the model."""
+    try:
+        from dialux_uia import UiaError, inspect_project_tree
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = inspect_project_tree(process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux Project Tree inspection failed"))
+        )
+    return {
+        "status": "project_tree_inspected",
+        **result.get("project_tree", {}),
+        "provenance": "native-dialux-ui-automation",
+        "project_modified": False,
+    }
+
+
 def inspect_dialux_version() -> dict[str, Any]:
     """Read the running DIALux file version and keep native writes disabled."""
     try:
