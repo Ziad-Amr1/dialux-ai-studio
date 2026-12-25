@@ -33,6 +33,7 @@ from dialux_lighting import (
     import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
+    invoke_dialux_tool_action,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
@@ -47,7 +48,6 @@ from dialux_lighting import (
     run_dialux_calculation,
     save_plan,
     search_local_catalog,
-    invoke_dialux_tool_action,
     select_dialux_mode,
     select_dialux_tool,
     validate_gldf_package,
@@ -738,8 +738,11 @@ def build_registry() -> dict[str, ToolDefinition]:
             "partial",
             _handle_invoke_dialux_tool_action,
             (
-                "Arm a captured DIALux space/lighting draw command or render the native report preview "
-                "on a verified disposable copy; viewport placement and PDF export are not performed"
+                (
+                    "Arm a captured DIALux space/lighting draw command or render the "
+                    "native report preview on a verified disposable copy; viewport "
+                    "placement and PDF export are not performed"
+                )
             ),
         ),
         ToolDefinition(
