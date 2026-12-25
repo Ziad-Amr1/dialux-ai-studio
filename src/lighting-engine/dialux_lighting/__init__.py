@@ -28,11 +28,11 @@ from .dialux_bridge import (
     import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
+    invoke_dialux_tool_action,
     launch_dialux,
     open_dialux_working_copy,
     prepare_dialux_import_handoff,
     run_dialux_calculation,
-    invoke_dialux_tool_action,
     select_dialux_mode,
     select_dialux_tool,
 )
