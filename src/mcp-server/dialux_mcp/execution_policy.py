@@ -70,6 +70,16 @@ def authorize_tool(
         args["user_confirmed"] = True
         return args
 
+    if name == "dialux_invoke_tool_action":
+        if os.environ.get("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS") != "1":
+            raise ExecutionPolicyError(
+                "native UI commands are gated; set "
+                "DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1 for a disposable working copy"
+            )
+        _workspace()
+        args["user_confirmed"] = True
+        return args
+
     if name == "dialux_open_working_copy":
         root = _workspace()
         work_dir = Path(args.get("work_dir") or (root / "working-copies")).expanduser()
