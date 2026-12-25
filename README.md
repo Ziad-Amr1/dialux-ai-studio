@@ -1,6 +1,6 @@
 # DIALux AI Studio
 
-AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha; local lighting tools and stdio MCP server.*
+AI automation and MCP integration layer for **DIALux evo** — *pre-alpha; local lighting tools and stdio MCP server.*
 
 > **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import after confirmation. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
