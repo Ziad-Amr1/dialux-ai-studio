@@ -11,7 +11,7 @@ Implementation baseline: `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1`; t
 | Linear lighting | Implemented layout analysis | Uses explicit individual fixture coordinates and reports spacing and spacing variation. Quantity does not generate a row of fixtures. |
 | RGB facade preview | Implemented, approximate | Relative additive sRGB preview weighted by calculated photopic lux at each facade grid point. It is visual guidance, not spectral/colorimetric rendering. |
 | RGB native luminaire data | Implemented GLDF export | Creates an offline GLDF package with three measured channel photometries and three measured spectral power-distribution files. No spectra are synthesized. |
-| Native DIALux workflow | Partial, file exchange + guarded UIA | Validates IFC/GLDF handoff, opens a hash-verified working copy, selects captured allow-listed mode/tool tabs, and can invoke the native calculation button on an exact-path-verified copy after local opt-in. The button lifecycle is observed, but calculation success/results remain unverified. No native luminaire placement or automatic report export is implemented. |
+| Native DIALux workflow | Partial, file exchange + guarded UIA | Validates IFC/GLDF handoff, opens a hash-verified working copy, selects captured allow-listed tabs, arms observed SpaceTool/LuminaireArrangementTool commands, and renders the OutputTree report preview. Draw/place still requires a separate viewport gesture; no object creation is claimed. PDF saving is manual and calculation success/results remain unverified. |
 | Facade row proposal | Implemented, external | Generates explicit facade fixture coordinates and aim points from user-supplied facade dimensions, count, setback, mounting height, aim height and real Type-C IES photometry; evaluates the proposal with the external facade grid engine. |
 | Facade aim optimization | Implemented, external and bounded | Deterministic coordinate search changes aim points only against explicit average-lux, U0 and hotspot targets. Fixture positions, count, type and photometry remain fixed. It does not edit the DIALux scene or guarantee a global optimum. |
 
@@ -131,6 +131,30 @@ Example tool arguments:
 
 Do not use guessed or synthetic SPDs for a real product. The three channel photometries and spectra must correspond to the actual fixture/channel data.
 
+## 3.1 Captured native command arming (partial)
+
+MCP tool: `dialux_invoke_tool_action`.
+
+The command allow-list is intentionally narrow and pairs each action ID with its captured tool tab:
+
+| Tool tab | Permitted command IDs |
+|---|---|
+| `LuminaireArrangementTool` | `aid_DrawRectangle`, `aid_DrawPolygon`, `aid_DrawCircle`, `aid_DrawLine`, `aid_DrawPoint` |
+| `SpaceTool` | `aid_AddRectangleContour`, `aid_AddCircleContour`, `aid_AddPolygonContour` |
+| `OutputTreeTool` | `aid_RenderProjectDocument` |
+
+Before invoking a command, the local bridge verifies:
+- DIALux evo 14.1 executable file version `5.14.1.2`;
+- exactly one targeted DIALux process;
+- the exact active `.evo` path is a file below `DIALUX_AI_WORKSPACE/working-copies`;
+- the requested tab is present, enabled and already selected;
+- the requested action is one unique enabled descendant Button with InvokePattern;
+- `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` is set in the local process environment.
+
+**Important boundary:** the SpaceTool and LuminaireArrangementTool commands only arm DIALux's drawing/placement mode. A separate user gesture in the opaque 3D viewport is still required to define the contour/placement. The bridge neither guesses screen coordinates nor claims that a Space or luminaire was created. Verify the resulting element in the DIALux Project Tree and inspect its actual position/type before saving.
+
+For `aid_RenderProjectDocument`, the bridge checks that the native report viewer (`StiWpfViewerControl`) and an enabled `ButtonPrintDocument` are present after invoking the render command. It does not click Print, save a PDF, or export IFC. The user can save the report manually and pass the PDF to `dialux_read_native_report`.
+
 ## 4. Native DIALux bridge
 
 ### Supported preparation path
@@ -139,7 +163,8 @@ MCP tools:
 - `dialux_prepare_import_handoff`: validates an IFC file and any GLDF packages, then writes a JSON checklist.
 - `dialux_open_working_copy`: opens a copy of an existing `.evo` project through the repository's allow-listed Windows UI Automation bridge. It requires `user_confirmed=true`.
 - `dialux_select_mode`: selects an allow-listed DIALux mode after confirmation.
-- `dialux_select_tool`: selects one of the nine owner-captured tool tabs by exact AutomationId, requiring a unique enabled TabItem and selected-state read-back. This changes session UI context only; it does not edit project data.
+- `dialux_select_tool`: selects one of the owner-captured tool tabs by exact AutomationId, requiring a unique enabled TabItem and selected-state read-back. This changes session UI context only; it does not edit project data.
+- `dialux_invoke_tool_action`: invokes an exact owner-captured draw/space/report command only under its selected parent tool and a local opt-in. Geometry commands only arm DIALux's draw mode; viewport gesture/object verification is not automated.
 - `dialux_ui_status`: reads process/window status from the current interactive Windows session.
 - `dialux_ui_dump`: captures a bounded, read-only UI control tree so a Calculate-button action can be designed from the exact installed build rather than guessed.
 - `dialux_read_native_report`: parses a PDF exported by DIALux evo and preserves native-report provenance.
@@ -174,11 +199,13 @@ The repository has not established a supported public calculation API. Use the o
 | `dialux_prepare_import_handoff` | implemented | IFC + GLDF validation and handoff manifest |
 | `dialux_open_working_copy` | partial | Local interactive Windows session only |
 | `dialux_select_mode` | partial | View/mode selection only |
+| `dialux_invoke_tool_action` | partial | Arms captured Space/LuminaireArrangement commands or renders OutputTree report preview; does not place geometry or save a PDF |
 | `dialux_select_tool` | partial | Exact allow-listed captured tool-tab selection with unique-match and selected-state checks |
 | `dialux_ui_status` | partial | Read-only local UI/process status |
 | `dialux_ui_dump` | partial | Bounded read-only control-tree capture for local UIA discovery |
 | `dialux_read_native_report` | implemented | Read-back of user-exported native DIALux PDF |
 | `dialux_run_calculation` | partial | Opt-in trigger with exact build/path/button prechecks and bounded button lifecycle observation; native completion/results still unverified |
+| `dialux_invoke_tool_action` | partial | Exact tool/action pair, selected tab, unique enabled button and workspace-copy path prechecks; draw/place still requires viewport input |
 | `design_propose_facade_layout` | implemented | Generates explicit facade position/aim proposals and an external vertical-lux evaluation |
 | `design_optimize_facade` | implemented | Bounded external aim-point search against average-lux, U0 and hotspot targets; does not change DIALux |
 
