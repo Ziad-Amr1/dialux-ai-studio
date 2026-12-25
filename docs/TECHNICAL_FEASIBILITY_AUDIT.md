@@ -177,3 +177,14 @@ Details: `docs/reports/FIRST_REAL_PROJECT_EXPERIMENT.md`.
 | 12 | Safe save/backup | file-level copy + SHA-256 verified original untouched | VERIFIED (file level) |
 | 8, 13, 17 | Calculate, STF round-trip, UIA | not possible from the agent desktop | BLOCKED |
 New risk R15: agent cannot reach the user's desktop ? UI automation must run in the user's session.
+
+## Repository stabilization update — 2026-12-25
+
+The repository now has a package-installable CLI and an owner-run procedure for the two desktop experiments. This update is a source and test-infrastructure change; it does not add evidence that DIALux desktop automation works.
+
+| Experiment | Prepared implementation | Current evidence status |
+|---|---|---|
+| E-002 UIA tree dump | Existing read-only scripts/uia_dump.ps1; owner procedure documented in docs/OWNER_RUN_EXPERIMENTS_E002_E003.md | UNVERIFIED until run in the user's interactive Windows desktop |
+| E-003 project launch | scripts/run_owner_e003.ps1 launches only a supplied disposable .evo copy and records process/hash observations | IMPLEMENTED; UNVERIFIED until owner-run; process start alone is not proof the project opened |
+
+The AI/CI environment remains blocked from the interactive desktop. The owner must return the E-002 tree dump, E-003 JSON evidence, DIALux build, Windows version, and manual dialog/window observations before either experiment can be upgraded to TESTED or VERIFIED. No native DIALux write capability is introduced by this stabilization work.

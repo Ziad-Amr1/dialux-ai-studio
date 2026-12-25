@@ -1,6 +1,6 @@
-﻿# DIALux AI Studio
+# DIALux AI Studio
 
-AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha; local lighting tools and stdio MCP server.*
+AI automation and MCP integration layer for **DIALux evo** — *pre-alpha; local lighting tools and stdio MCP server.*
 
 > **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import after confirmation. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
@@ -18,31 +18,41 @@ Native DIALux calculations only.
 
 ## Run the MCP server
 
-Install the MCP SDK and project parser dependency:
+Install the project in editable mode (including the CLI entry point):
 
 ```powershell
-python -m pip install 'mcp>=2,<3' jsonschema defusedxml
+python -m pip install -e .
+dialux-ai doctor
+dialux-ai tools
+```
+
+Start the stdio MCP server:
+
+```powershell
 python scripts/run_dialux_mcp.py
 ```
+
+For development and tests, install `python -m pip install -e ".[dev]"`.
 
 The server uses stdio. It exposes only non-planned, non-file-writing registry handlers.
 File-writing tools remain withheld until approval-token gating and path confinement are added.
 
 ## CLI
+After installation with `pip install -e .`:
 ```powershell
-python scripts/dialux_ai.py doctor                  # environment + DIALux detection + capabilities
-python scripts/dialux_ai.py tools                   # list tool/status map
-python scripts/dialux_ai.py detect                  # local DIALux install/process probe
-python scripts/dialux_ai.py inspect project.evo     # .evo container inventory (JSON)
-python scripts/dialux_ai.py report light.pdf        # parse native DIALux PDF report
-python scripts/dialux_ai.py summary project.evo light.pdf
-python scripts/dialux_ai.py capture project.evo light.pdf -o artifacts/run1
-python scripts/dialux_ai.py catalog ./my_photometry # load local .ldt/.ies (no downloads)
-python scripts/dialux_ai.py propose 10 8 --surface exterior --strategy exterior_street
-python scripts/dialux_ai.py call design_propose_layout --arguments-file args.json
-python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
+dialux-ai doctor                  # environment + DIALux detection + capabilities
+dialux-ai tools                   # list tool/status map
+dialux-ai detect                  # local DIALux install/process probe
+dialux-ai inspect project.evo     # .evo container inventory (JSON)
+dialux-ai report light.pdf        # parse native DIALux PDF report
+dialux-ai summary project.evo light.pdf
+dialux-ai capture project.evo light.pdf -o artifacts/run1
+dialux-ai catalog ./my_photometry # load local .ldt/.ies (no downloads)
+dialux-ai propose 10 8 --surface exterior --strategy exterior_street
+dialux-ai call design_propose_layout --arguments-file args.json
+dialux-ai ui --action status      # Windows interactive desktop only
 python scripts/run_dialux_mcp.py                  # stdio MCP server
-python scripts/dialux_ai.py call dialux_import_luminaire_file --arguments-file import-luminaire.json
+dialux-ai call dialux_import_luminaire_file --arguments-file import-luminaire.json
 # MCP: bim_inspect_ifc_materials / bim_propose_material_plan inspect IFC materials
 # MCP: dialux_evo_version checks the running DIALux build (read-only)
 # Luminaire import JSON requires file_path + user_confirmed=true; process_id is optional.

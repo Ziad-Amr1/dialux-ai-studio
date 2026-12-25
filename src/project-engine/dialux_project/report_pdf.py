@@ -42,6 +42,9 @@ class Luminaire:
     power_w: float | None = None
     efficacy_lm_per_w: float | None = None
 
+    def to_dict(self) -> dict:
+        return asdict(self)
+
 
 @dataclass
 class Room:
@@ -76,6 +79,9 @@ class Room:
     mounting_height_m: float | None = None
     clearance_height_m: float | None = None
     checks: list[dict] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
 
 
 @dataclass
@@ -434,9 +440,16 @@ def parse_report_pages(pages: list[str], source_pdf: str | None = None) -> Proje
         lines = _lines(page)
         if not lines:
             continue
-        first = lines[0]
-        if not first.lower().startswith(("date", "created with")):
-            titles.append(first)
+        title_line = next(
+            (
+                line
+                for line in lines
+                if not line.lower().startswith(("date", "created with"))
+            ),
+            "",
+        )
+        if title_line:
+            titles.append(title_line)
         if index == 0:
             m = re.search(r"Date\s+(\d{4}-\d{2}-\d{2})", page)
             if m:
