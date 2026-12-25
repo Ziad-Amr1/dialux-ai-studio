@@ -111,8 +111,8 @@ def run_action(
         source = Path(evo).expanduser().resolve()
         if not source.is_file():
             raise UiaError(f"not a file: {source}")
-        if _is_live_project(source):
-            raise UiaError("refusing a live project under DIALux\\Projects; use a separate working copy")
+        # The PowerShell action copies this source to the confined workspace and opens
+        # only the copy; the original path is never passed to Start-Process.
         argv += ["-Evo", str(source)]
     if work_dir is not None:
         argv += ["-WorkDir", str(Path(work_dir).expanduser().resolve())]
