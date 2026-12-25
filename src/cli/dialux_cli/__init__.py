@@ -200,12 +200,11 @@ def cmd_capture(args) -> int:
 
 def cmd_ui(args) -> int:
     from dialux_uia import UiaError, run_action
+    from dialux_mcp.execution_policy import ExecutionPolicyError, authorize_tool
 
     try:
         work_dir = args.work_dir
         if args.action == "open-copy":
-            from dialux_mcp.execution_policy import ExecutionPolicyError, authorize_tool
-
             authorized = authorize_tool(
                 "dialux_open_working_copy",
                 {"project_path": args.evo, "work_dir": work_dir},
