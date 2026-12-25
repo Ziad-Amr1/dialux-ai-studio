@@ -207,6 +207,30 @@ def inspect_dialux_version() -> dict[str, Any]:
     }
 
 
+def run_dialux_calculation(
+    *, user_confirmed: bool, process_id: int | None = None
+) -> dict[str, Any]:
+    """Press the native calculation button. Completion is not verified."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before calculating")
+    try:
+        from dialux_uia import UiaError, calculate
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = calculate(process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(str(result.get("error", "DIALux calculation was not started")))
+    return {
+        "status": "calculation_button_invoked",
+        **result.get("calculation", {}),
+        "completion_verified": False,
+        "next_step": "Check in DIALux that the calculation finished, then export the PDF report.",
+    }
+
+
 def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
     """Read a bounded UIA control tree to discover version-specific control identifiers."""
     if not 1 <= depth <= 10:

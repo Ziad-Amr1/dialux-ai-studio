@@ -9,6 +9,8 @@ The same policy runs inside `dialux_mcp.handlers.dispatch`, so MCP calls and
 - **Session-only UI mode selection:** automatic; it changes the active UI mode, not project data.
 - **Working-copy creation/opening:** automatic after `DIALUX_AI_WORKSPACE` is configured. The source is copied; the destination must remain inside the workspace.
 - **Generated files:** automatic only when the destination is a new file inside the workspace. Existing files are never overwritten.
+- **Lighting plans:** external JSON files, written only as new files inside the workspace.
+- **Native calculation:** denied unless `DIALUX_AI_ALLOW_CALCULATION=1`; requires build 5.14.1.2, a working copy and a single enabled calculation button. Completion is not verified.
 - **Native project writes:** still unavailable; planned handlers return `CAPABILITY_UNSUPPORTED`.
 - **Persistent application actions:** DIALux launch and global luminaire-catalog import are denied by default. They require a deliberate local environment opt-in; no per-call `user_confirmed` boolean is accepted from the AI.
 
@@ -32,6 +34,7 @@ These are intentionally separate from normal workspace automation:
 ```powershell
 $env:DIALUX_AI_ALLOW_LAUNCH = "1"
 $env:DIALUX_AI_ALLOW_CATALOG_IMPORT = "1"
+$env:DIALUX_AI_ALLOW_CALCULATION = "1"
 ```
 
 Only set the relevant variable when you intentionally want that persistent application

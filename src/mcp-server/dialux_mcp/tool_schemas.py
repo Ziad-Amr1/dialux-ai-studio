@@ -88,7 +88,61 @@ FACADE_LUMINAIRE = _object(
     ("ies_path", "luminaire_type", "x_m", "y_m", "z_m", "aim_x_m", "aim_y_m", "aim_z_m"),
 )
 
+ROOM = _object(
+    {key: _number(0.000001) for key in ("width_m", "length_m", "height_m")},
+    ("width_m", "length_m", "height_m"),
+)
+
+_PLAN_LUMINAIRE = {
+    "id": _string(),
+    "ies_path": _string("Path to a user-supplied IES photometry file."),
+    "x_m": _number(),
+    "y_m": _number(),
+    "z_m": _number(),
+    "rotation_deg": _number(),
+    "tilt_deg": _number(),
+}
+
+PLAN_OPERATION = _object(
+    {
+        "op": {
+            "type": "string",
+            "enum": ["place", "move", "rotate", "aim", "remove", "set_room"],
+        },
+        **_PLAN_LUMINAIRE,
+        "aim_x_m": _number(),
+        "aim_y_m": _number(),
+        "aim_z_m": _number(),
+        "width_m": _number(0.000001),
+        "length_m": _number(0.000001),
+        "height_m": _number(0.000001),
+    },
+    ("op",),
+)
+
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "lighting_plan_create": _object(
+        {
+            "output_path": _string("New file inside DIALUX_AI_WORKSPACE."),
+            "name": _string(),
+            "room": ROOM,
+            "luminaires": {
+                "type": "array",
+                "items": _object(_PLAN_LUMINAIRE, ("id", "ies_path", "x_m", "y_m", "z_m")),
+            },
+        },
+        ("output_path", "name", "room"),
+    ),
+    "lighting_plan_edit": _object(
+        {
+            "plan_path": _string(),
+            "output_path": _string("New file for the next revision."),
+            "operations": {"type": "array", "minItems": 1, "items": PLAN_OPERATION},
+        },
+        ("plan_path", "output_path", "operations"),
+    ),
+    "lighting_plan_read": _object({"plan_path": _string()}, ("plan_path",)),
+    "dialux_run_calculation": _object({"process_id": _integer(1)}),
     "dialux_list_capabilities": _object(),
     "catalog_load_local": _object({"path": _string(), "max_files": _integer(1)}, ("path",)),
     "catalog_search_local": _object(

@@ -3,6 +3,7 @@
 from .client import (
     DIALUX_MODES,
     UiaError,
+    calculate,
     dump,
     import_luminaire_file,
     list_modes,
@@ -16,6 +17,7 @@ from .client import (
 __all__ = [
     "DIALUX_MODES",
     "UiaError",
+    "calculate",
     "dump",
     "import_luminaire_file",
     "list_modes",
