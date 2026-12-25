@@ -286,3 +286,8 @@ def inspect_import_menu(**kwargs) -> dict:
 def inspect_active_luminaire(**kwargs) -> dict:
     """Read the active LuminaireArrangementTool product metadata and technical fields."""
     return run_action("inspect-active-luminaire", **kwargs)
+
+
+def inspect_report_save_menu(**kwargs) -> dict:
+    """Expand the native report Save as menu and list visible formats without saving."""
+    return run_action("inspect-report-save-menu", **kwargs)
