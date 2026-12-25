@@ -131,3 +131,8 @@ Added three read-only discovery/verification helpers to bridge the gap between a
 - `dialux_inspect_import_menu`: lists visible File > Import options to guide the next IFC wizard mapping step.
 
 The native calculation watcher now also records the documented `CalculationCommandText` transition to “Cancel calculation” while active. It remains a lifecycle signal only; a native report/result read-back is still required.
+
+
+### Native report export discovery
+
+Added `dialux_inspect_report_save_menu`, which validates the OutputTree report viewer and Print button and expands the captured `MenuSaveAs` / `Save as...` menu to enumerate visible export formats. It does not select an option, open a save dialog or create a file. To finish PDF export, capture the actual format list and save-dialog controls on a disposable copy, then implement a path-confined save/read-back step with unique control validation.
