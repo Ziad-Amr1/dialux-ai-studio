@@ -272,3 +272,70 @@ def test_dialux_select_tool_is_session_only_and_uses_allow_list(monkeypatch):
     assert seen["tool_id"] == "LuminaireArrangementTool"
     assert seen["user_confirmed"] is True
     assert result["provenance"] == "local-user-session-ui-automation"
+
+
+def test_native_tool_action_requires_local_opt_in_and_is_reported_as_partial(monkeypatch, tmp_path):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_invoke_tool_action"]["status"] == "partial"
+
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
+    monkeypatch.delenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", raising=False)
+    blocked = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "LuminaireArrangementTool", "tool_action_id": "aid_DrawPoint"},
+    )
+    assert blocked["ok"] is False
+    assert blocked["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
+
+    seen = {}
+    def fake_invoke(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "native_tool_command_invoked",
+            "tool_id": kwargs["tool_id"],
+            "tool_action_id": kwargs["tool_action_id"],
+            "viewport_gesture_required": True,
+            "scene_interaction_completed": False,
+            "project_element_created": False,
+        }
+
+    monkeypatch.setenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", "1")
+    monkeypatch.setattr(handlers, "invoke_dialux_tool_action", fake_invoke)
+    result = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "LuminaireArrangementTool", "tool_action_id": "aid_DrawPoint"},
+    )
+    assert result["ok"] is True
+    assert result["provenance"] == "local-user-session-ui-automation"
+    assert seen["user_confirmed"] is True
+    assert result["data"]["scene_interaction_completed"] is False
+
+
+def test_native_report_render_action_has_a_distinct_allowlisted_tool_pair(monkeypatch, tmp_path):
+    from dialux_mcp import handlers
+
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS", "1")
+    seen = {}
+    def fake_invoke(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "native_tool_command_invoked",
+            "tool_id": kwargs["tool_id"],
+            "tool_action_id": kwargs["tool_action_id"],
+            "report_view_ready": True,
+            "pdf_export_performed": False,
+        }
+
+    monkeypatch.setattr(handlers, "invoke_dialux_tool_action", fake_invoke)
+    result = dispatch(
+        "dialux_invoke_tool_action",
+        {"tool_id": "OutputTreeTool", "tool_action_id": "aid_RenderProjectDocument"},
+    )
+    assert result["ok"] is True
+    assert seen["tool_id"] == "OutputTreeTool"
+    assert seen["tool_action_id"] == "aid_RenderProjectDocument"
+    assert result["data"]["report_view_ready"] is True
+    assert result["data"]["pdf_export_performed"] is False
