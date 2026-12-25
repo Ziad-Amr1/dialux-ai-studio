@@ -19,8 +19,23 @@ import sys
 from pathlib import Path
 
 ALLOWED_ACTIONS = frozenset(
-    {"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire",
-     "calculate"}
+    {
+        "status", "version", "modes", "dump", "select-mode", "select-tool",
+        "open-copy", "import-luminaire", "calculate",
+    }
+)
+DIALUX_TOOL_IDS = frozenset(
+    {
+        "IfcTool",
+        "SpaceTool",
+        "RoomElementTool",
+        "MaterialTool",
+        "LuminaireArrangementTool",
+        "LampTool",
+        "LightSceneTool",
+        "DwgExportTool",
+        "IfcExportTool",
+    }
 )
 LUMINAIRE_FILE_SUFFIXES = frozenset({".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"})
 DIALUX_MODES = (
@@ -62,6 +77,7 @@ def run_action(
     action: str,
     *,
     mode: str | None = None,
+    tool_id: str | None = None,
     evo: str | Path | None = None,
     file_path: str | Path | None = None,
     process_id: int | None = None,
@@ -70,6 +86,7 @@ def run_action(
     depth: int = 6,
     max_nodes: int = 1500,
     timeout_s: float = 120.0,
+    wait_seconds: int = 30,
 ) -> dict:
     """Run one allow-listed action and return its JSON result (never raises on ok=false)."""
     if allow_original:
@@ -80,6 +97,13 @@ def run_action(
         raise UiaError(f"action not allowed: {action}")
     if action == "select-mode" and mode not in DIALUX_MODES:
         raise UiaError(f"mode not allowed: {mode}")
+    if action == "select-tool" and tool_id not in DIALUX_TOOL_IDS:
+        raise UiaError(f"tool id not allow-listed: {tool_id}")
+    if action == "calculate" and (
+        isinstance(wait_seconds, bool) or not isinstance(wait_seconds, int)
+        or not 1 <= wait_seconds <= 600
+    ):
+        raise UiaError("wait_seconds must be an integer between 1 and 600")
     if action == "import-luminaire":
         if file_path is None:
             raise UiaError("import-luminaire requires file_path")
@@ -104,6 +128,10 @@ def run_action(
     ]
     if mode:
         argv += ["-Mode", mode]
+    if action == "select-tool" and tool_id is not None:
+        argv += ["-ToolId", tool_id]
+    if action == "calculate":
+        argv += ["-WaitSeconds", str(wait_seconds)]
     if action == "import-luminaire" and file_path is not None:
         argv += ["-FilePath", str(Path(file_path).expanduser().resolve())]
     if process_id is not None:
@@ -149,6 +177,11 @@ def select_mode(mode: str, **kwargs) -> dict:
     return run_action("select-mode", mode=mode, **kwargs)
 
 
+def select_tool(tool_id: str, **kwargs) -> dict:
+    """Select one captured, allow-listed tool tab without editing project data."""
+    return run_action("select-tool", tool_id=tool_id, **kwargs)
+
+
 def dump(**kwargs) -> dict:
     return run_action("dump", **kwargs)
 
@@ -162,9 +195,9 @@ def version(**kwargs) -> dict:
     return run_action("version", **kwargs)
 
 
-def calculate(**kwargs) -> dict:
-    """Invoke the native calculation button on a disposable working copy."""
-    return run_action("calculate", **kwargs)
+def calculate(*, wait_seconds: int = 30, **kwargs) -> dict:
+    """Invoke calculation and observe the button lifecycle on a disposable working copy."""
+    return run_action("calculate", wait_seconds=wait_seconds, **kwargs)
 
 
 def import_luminaire_file(file_path: str | Path, **kwargs) -> dict:
