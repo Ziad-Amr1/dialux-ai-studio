@@ -154,7 +154,7 @@ def run_action(
             raise UiaError(
                 f"action {tool_action_id!r} is not allow-listed for tool {tool_id!r}"
             )
-    if action == "calculate" and (
+    if action in {"calculate", "invoke-tool-action"} and (
         isinstance(wait_seconds, bool) or not isinstance(wait_seconds, int)
         or not 1 <= wait_seconds <= 600
     ):
