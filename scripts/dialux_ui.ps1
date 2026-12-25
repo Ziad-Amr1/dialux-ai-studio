@@ -17,6 +17,7 @@
     inspect-import-menu expand File > Import and list available formats (no import is started)
     inspect-active-luminaire read active luminaire identity/photometry fields (read-only)
     inspect-report-save-menu expand native report Save as menu (read-only; does not save)
+    inspect-report-save-menu expand native report Save as menu (read-only; does not save)
     calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
