@@ -116,3 +116,8 @@ Every action requires the local `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in, ex
 Added `dialux_inspect_project_tree`, a read-only UIA query that requires the selected `ProjectTreeTool` and returns currently visible list items plus expansion and filter indicators. This can provide evidence that a user-completed Space/luminaire viewport gesture created a visible native item. It intentionally does not claim completeness for collapsed or filtered trees and does not return trustworthy 3D coordinates.
 
 The calculation watcher now observes both `CommonCalculationButton.IsEnabled` and the child `CalculationCommandText` value. DIALux documents that this button changes to “Cancel calculation” during calculation. The watcher records a bounded start/idle cycle but continues to emit `completion_verified=false`; the native result report remains the source of result read-back.
+
+
+### IFC import wizard discovery
+
+Added `dialux_inspect_import_menu` to expand File > Import and list the visible menu items without selecting one. This captures the real import format IDs for the installed evo 14.1 UI. The IFC wizard still needs focused captures of its file-selection step, import method/reflectance step and Finish button. The final Finish/commit action remains gated until all preconditions and post-import tree/object read-back can be verified.
