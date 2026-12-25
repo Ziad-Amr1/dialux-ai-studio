@@ -42,6 +42,9 @@ class Luminaire:
     power_w: float | None = None
     efficacy_lm_per_w: float | None = None
 
+    def to_dict(self) -> dict:
+        return asdict(self)
+
 
 @dataclass
 class Room:
@@ -76,6 +79,9 @@ class Room:
     mounting_height_m: float | None = None
     clearance_height_m: float | None = None
     checks: list[dict] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
 
 
 @dataclass
