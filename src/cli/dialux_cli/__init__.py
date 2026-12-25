@@ -334,7 +334,11 @@ def cmd_call(args) -> int:
             raw = Path(args.arguments_file).read_text(encoding="utf-8-sig")
         arguments = json.loads(raw) if raw else {}
     except json.JSONDecodeError as exc:
-        print(f"error: invalid JSON arguments at line {exc.lineno}, column {exc.colno}: {exc.msg}", file=sys.stderr)
+        print(
+            f"error: invalid JSON arguments at line {exc.lineno}, "
+            f"column {exc.colno}: {exc.msg}",
+            file=sys.stderr,
+        )
         return 2
     except OSError as exc:
         print(f"error: cannot read arguments file: {exc}", file=sys.stderr)
@@ -348,12 +352,16 @@ def cmd_call(args) -> int:
         if args.debug:
             raise
         print(
-            f"error: unexpected dispatch failure ({type(exc).__name__}); rerun with --debug for details",
+            f"error: unexpected dispatch failure ({type(exc).__name__}); "
+            "rerun with --debug for details",
             file=sys.stderr,
         )
         return 1
     _write_json(result, args.out)
-    return 0 if result.get("ok") else (2 if result.get("error", {}).get("code") == "UNKNOWN_TOOL" else 1)
+    if result.get("ok"):
+        return 0
+    error = result.get("error", {})
+    return 2 if error.get("code") == "UNKNOWN_TOOL" else 1
 
 
 def cmd_status(args) -> int:
@@ -478,7 +486,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name")
     p.add_argument("--arguments", help="JSON object of tool arguments")
     p.add_argument("--arguments-file", help="path to a JSON file of tool arguments")
-    p.add_argument("--debug", action="store_true", help="show unexpected internal dispatch tracebacks")
+    p.add_argument(
+        "--debug", action="store_true",
+        help="show unexpected internal dispatch tracebacks",
+    )
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_call)
 
