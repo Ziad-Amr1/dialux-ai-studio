@@ -23,7 +23,11 @@ def _workspace() -> Path:
         )
     root = Path(configured).expanduser().resolve()
     parts = [part.casefold() for part in root.parts]
-    if any(parts[index : index + 2] == ["dialux", "projects"] for index in range(len(parts) - 1)):
+    is_live_projects_path = any(
+        parts[index : index + 2] == ["dialux", "projects"]
+        for index in range(len(parts) - 1)
+    )
+    if is_live_projects_path:
         raise ExecutionPolicyError(
             "DIALUX_AI_WORKSPACE must not be inside the live DIALux Projects directory"
         )
