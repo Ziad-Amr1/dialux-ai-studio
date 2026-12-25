@@ -66,7 +66,7 @@ def authorize_tool(
         return args
     if kind == "read":
         return args
-    if name == "dialux_select_mode":
+    if name in {"dialux_select_mode", "dialux_select_tool"}:
         args["user_confirmed"] = True
         return args
 
