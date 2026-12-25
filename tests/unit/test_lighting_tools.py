@@ -369,3 +369,34 @@ def test_project_tree_inspection_is_registered_as_read_only(monkeypatch):
     assert result["data"]["read_only"] is True
     assert result["data"]["filters_active"] is True
     assert seen["process_id"] == 31128
+
+
+def test_import_menu_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_import_menu"]["status"] == "partial"
+    assert tools["dialux_inspect_import_menu"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "import_menu_inspected",
+            "menu_path": "File > Import",
+            "option_count": 2,
+            "options": [
+                {"name": "IFC", "automation_id": "ImportIfc", "enabled": True},
+                {"name": "DWG/DXF", "automation_id": "ImportDwgDxf", "enabled": True},
+            ],
+            "import_started": False,
+            "project_modified": False,
+            "read_only": True,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_import_menu", fake_inspect)
+    result = dispatch("dialux_inspect_import_menu", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["import_started"] is False
+    assert seen["process_id"] == 31128
