@@ -21,7 +21,7 @@ from pathlib import Path
 ALLOWED_ACTIONS = frozenset(
     {
         "status", "version", "modes", "dump", "select-mode", "select-tool",
-        "open-copy", "import-luminaire", "calculate",
+        "open-copy", "import-luminaire", "calculate", "invoke-tool-action",
     }
 )
 DIALUX_TOOL_IDS = frozenset(
@@ -35,8 +35,55 @@ DIALUX_TOOL_IDS = frozenset(
         "LightSceneTool",
         "DwgExportTool",
         "IfcExportTool",
+        "DrawingTool",
+        "SiteTool",
+        "StoreyTool",
+        "BuildingOpeningTool",
+        "FacadeElementTool",
+        "RoofTool",
+        "CeilingTool",
+        "OpeningTool",
+        "FurnitureTool",
+        "JointTool",
+        "FilterTool",
+        "MaintenanceFactorTool",
+        "EnergyPerformanceTool",
+        "EmergencyLightingLuminaireArrangementTool",
+        "LinesAndTextTool",
+        "MultiSelectionTool",
+        "ViewTool",
+        "ProjectTreeTool",
+        "OutputTreeTool",
+        "OutputLayoutTool",
+        "RaytraceTool",
+        "WorkplaneTool",
+        "TaskAreaTool",
+        "ActivityAreaTool",
+        "RoomMainSurfacesTool",
+        "EmergencyLightingAreasTool",
+        "ObtrusiveLightTool",
     }
 )
+const DIALUX_TOOL_ACTIONS = {
+    "LuminaireArrangementTool": frozenset(
+        {
+            "aid_DrawRectangle",
+            "aid_DrawPolygon",
+            "aid_DrawCircle",
+            "aid_DrawLine",
+            "aid_DrawPoint",
+        }
+    ),
+    "SpaceTool": frozenset(
+        {
+            "aid_AddRectangleContour",
+            "aid_AddCircleContour",
+            "aid_AddPolygonContour",
+        }
+    ),
+    "OutputTreeTool": frozenset({"aid_RenderProjectDocument"}),
+}
+
 LUMINAIRE_FILE_SUFFIXES = frozenset({".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"})
 DIALUX_MODES = (
     "ProjectInfoMode",
@@ -78,6 +125,7 @@ def run_action(
     *,
     mode: str | None = None,
     tool_id: str | None = None,
+    tool_action_id: str | None = None,
     evo: str | Path | None = None,
     file_path: str | Path | None = None,
     process_id: int | None = None,
@@ -99,6 +147,13 @@ def run_action(
         raise UiaError(f"mode not allowed: {mode}")
     if action == "select-tool" and tool_id not in DIALUX_TOOL_IDS:
         raise UiaError(f"tool id not allow-listed: {tool_id}")
+    if action == "invoke-tool-action":
+        if tool_id not in DIALUX_TOOL_ACTIONS:
+            raise UiaError(f"tool does not expose approved actions: {tool_id}")
+        if tool_action_id not in DIALUX_TOOL_ACTIONS[tool_id]:
+            raise UiaError(
+                f"action {tool_action_id!r} is not allow-listed for tool {tool_id!r}"
+            )
     if action == "calculate" and (
         isinstance(wait_seconds, bool) or not isinstance(wait_seconds, int)
         or not 1 <= wait_seconds <= 600
@@ -128,8 +183,10 @@ def run_action(
     ]
     if mode:
         argv += ["-Mode", mode]
-    if action == "select-tool" and tool_id is not None:
+    if action in {"select-tool", "invoke-tool-action"} and tool_id is not None:
         argv += ["-ToolId", tool_id]
+    if action == "invoke-tool-action" and tool_action_id is not None:
+        argv += ["-ToolActionId", tool_action_id]
     if action == "calculate":
         argv += ["-WaitSeconds", str(wait_seconds)]
     if action == "import-luminaire" and file_path is not None:
@@ -180,6 +237,16 @@ def select_mode(mode: str, **kwargs) -> dict:
 def select_tool(tool_id: str, **kwargs) -> dict:
     """Select one captured, allow-listed tool tab without editing project data."""
     return run_action("select-tool", tool_id=tool_id, **kwargs)
+
+
+def invoke_tool_action(tool_id: str, tool_action_id: str, **kwargs) -> dict:
+    """Arm one owner-captured DIALux tool command; viewport placement is not performed."""
+    return run_action(
+        "invoke-tool-action",
+        tool_id=tool_id,
+        tool_action_id=tool_action_id,
+        **kwargs,
+    )
 
 
 def dump(**kwargs) -> dict:
