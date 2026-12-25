@@ -27,11 +27,7 @@ param(
   [string]$FilePath,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
-  [string]$WorkDir = $(if ($env:DIALUX_AI_WORKSPACE) {
-    Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies'
-  } else {
-    Join-Path $env:TEMP 'dialux-ai-open'
-  }),
+  [string]$WorkDir,
   [int]$MaxDepth = 6,
   [int]$MaxNodes = 1500,
   [int]$WaitSeconds = 60
@@ -126,6 +122,9 @@ try {
     $src = (Resolve-Path -LiteralPath $Evo).Path
     if (-not $env:DIALUX_AI_WORKSPACE) {
       throw 'WORKSPACE_NOT_CONFIGURED: set DIALUX_AI_WORKSPACE before opening a working copy'
+    }
+    if (-not $WorkDir) {
+      $WorkDir = Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies'
     }
     $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
     $workPath = [System.IO.Path]::GetFullPath($WorkDir)
