@@ -179,6 +179,28 @@ def inspect_dialux_ui() -> dict[str, Any]:
         raise DialuxBridgeError(str(exc)) from exc
 
 
+def inspect_dialux_report_save_menu(*, process_id: int | None = None) -> dict[str, Any]:
+    """Expand the native report Save as menu and list available formats without saving."""
+    try:
+        from dialux_uia import UiaError, inspect_report_save_menu
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = inspect_report_save_menu(process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux report Save as menu inspection failed"))
+        )
+    return {
+        "status": "report_save_menu_inspected",
+        **result.get("report_save_menu", {}),
+        "provenance": "native-dialux-ui-automation",
+        "project_modified": False,
+    }
+
+
 def inspect_dialux_active_luminaire(*, process_id: int | None = None) -> dict[str, Any]:
     """Read the active LuminaireArrangementTool product and photometry panel."""
     try:
