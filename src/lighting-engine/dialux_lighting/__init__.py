@@ -29,6 +29,7 @@ from .dialux_bridge import (
     inspect_dialux_active_luminaire,
     inspect_dialux_import_menu,
     inspect_dialux_project_tree,
+    inspect_dialux_report_save_menu,
     inspect_dialux_ui,
     inspect_dialux_version,
     invoke_dialux_tool_action,
