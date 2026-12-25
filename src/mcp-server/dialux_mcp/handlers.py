@@ -30,6 +30,7 @@ from dialux_lighting import (
     dump_dialux_ui,
     inspect_dialux_ui,
     inspect_dialux_version,
+    import_luminaire_file,
     launch_dialux,
     load_catalog,
     load_ies_photometry,
@@ -245,6 +246,19 @@ def _handle_select_dialux_mode(args: dict[str, Any]) -> dict[str, Any]:
         )
     except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+
+def _handle_import_luminaire_file(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = import_luminaire_file(
+            file_path=str(args["file_path"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_LUMINAIRE_IMPORT_ERROR", str(exc))
     return _ok(result, "local-user-session-ui-automation")
 
 
@@ -484,6 +498,17 @@ def build_registry() -> dict[str, ToolDefinition]:
             "partial",
             _handle_open_dialux_copy,
             "Open a hash-verified working copy through the allow-listed local Windows UI bridge",
+        ),
+
+        ToolDefinition(
+            "dialux_import_luminaire_file",
+            "action",
+            "partial",
+            _handle_import_luminaire_file,
+            (
+                "Submit a local IES/LDT/GLDF/ULD photometry file through File > Import; "
+                "does not place a fixture"
+            ),
         ),
         ToolDefinition(
             "dialux_select_mode",
