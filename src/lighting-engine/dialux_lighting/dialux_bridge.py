@@ -207,28 +207,60 @@ def inspect_dialux_version() -> dict[str, Any]:
     }
 
 
-def run_dialux_calculation(
-    *, user_confirmed: bool, process_id: int | None = None
+def select_dialux_tool(
+    *, tool_id: str, user_confirmed: bool, process_id: int | None = None
 ) -> dict[str, Any]:
-    """Press the native calculation button. Completion is not verified."""
+    """Select one captured, allow-listed tool tab; does not edit project data."""
+    if not user_confirmed:
+        raise DialuxBridgeError("user_confirmed=true is required before changing the active tool")
+    try:
+        from dialux_uia import DIALUX_TOOL_IDS, UiaError, select_tool
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    if tool_id not in DIALUX_TOOL_IDS:
+        raise DialuxBridgeError(f"tool id is not allow-listed: {tool_id}")
+    try:
+        result = select_tool(tool_id, process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(str(result.get("error", "DIALux tool selection failed")))
+    return {
+        "status": "tool_selected",
+        **result.get("tool_selection", {}),
+        "project_modified": False,
+    }
+
+
+def run_dialux_calculation(
+    *,
+    user_confirmed: bool,
+    process_id: int | None = None,
+    wait_seconds: int = 30,
+) -> dict[str, Any]:
+    """Invoke native calculation and observe button state; this does not verify results."""
     if not user_confirmed:
         raise DialuxBridgeError("user_confirmed=true is required before calculating")
+    if isinstance(wait_seconds, bool) or not isinstance(wait_seconds, int) or not 1 <= wait_seconds <= 600:
+        raise DialuxBridgeError("wait_seconds must be an integer between 1 and 600")
     try:
         from dialux_uia import UiaError, calculate
     except ImportError as exc:
         raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
     try:
-        result = calculate(process_id=process_id)
+        result = calculate(process_id=process_id, wait_seconds=wait_seconds)
     except UiaError as exc:
         raise DialuxBridgeError(str(exc)) from exc
     if not result.get("ok"):
         raise DialuxBridgeError(str(result.get("error", "DIALux calculation was not started")))
-    return {
-        "status": "calculation_button_invoked",
-        **result.get("calculation", {}),
-        "completion_verified": False,
-        "next_step": "Check in DIALux that the calculation finished, then export the PDF report.",
-    }
+    calculation = result.get("calculation", {})
+    calculation.setdefault("completion_verified", False)
+    calculation.setdefault("native_result_readback_required", True)
+    calculation["next_step"] = (
+        "Verify native results in DIALux and export the native report; button state alone "
+        "does not prove calculation success."
+    )
+    return calculation
 
 
 def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
