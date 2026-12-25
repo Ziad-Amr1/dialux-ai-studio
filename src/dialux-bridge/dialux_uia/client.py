@@ -187,7 +187,7 @@ def run_action(
         argv += ["-ToolId", tool_id]
     if action == "invoke-tool-action" and tool_action_id is not None:
         argv += ["-ToolActionId", tool_action_id]
-    if action == "calculate":
+    if action in {"calculate", "invoke-tool-action"}:
         argv += ["-WaitSeconds", str(wait_seconds)]
     if action == "import-luminaire" and file_path is not None:
         argv += ["-FilePath", str(Path(file_path).expanduser().resolve())]
