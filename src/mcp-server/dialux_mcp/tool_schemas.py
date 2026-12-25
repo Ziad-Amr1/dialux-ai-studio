@@ -135,6 +135,16 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
         {"project_path": _string(), "work_dir": _string(), "user_confirmed": {"type": "boolean"}},
         ("project_path", "user_confirmed"),
     ),
+    "dialux_import_luminaire_file": _object(
+        {
+            "file_path": _string(
+                "Absolute path to a local .ies, .ldt, .gldf, .uld, .cib or .ltl file."
+            ),
+            "process_id": _integer(1),
+            "user_confirmed": {"type": "boolean"},
+        },
+        ("file_path", "user_confirmed"),
+    ),
     "dialux_select_mode": _object(
         {
             "mode": {
