@@ -129,7 +129,10 @@ try {
     }
     $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
     $workPath = [System.IO.Path]::GetFullPath($WorkDir)
-    $workspacePrefix = $workspaceRoot.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $workspacePrefix = $workspaceRoot
+    if (-not $workspacePrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+      $workspacePrefix += [System.IO.Path]::DirectorySeparatorChar
+    }
     if (-not $workPath.Equals($workspaceRoot, [System.StringComparison]::OrdinalIgnoreCase) -and
         -not $workPath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
       throw "WORKSPACE_PATH_DENIED: working-copy destination must stay inside $workspaceRoot"
