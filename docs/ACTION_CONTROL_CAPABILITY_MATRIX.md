@@ -1,7 +1,7 @@
 # Action & Control Capability Matrix
 
 **Audit baseline:** `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1`  
-**Scope:** repository code and tests; no local DIALux runtime was available to this audit.  
+**Scope:** repository code/tests plus owner-provided DIALux evo 14.1 UIA dumps; native write actions have not been verified end-to-end against the local desktop.  
 **Rule:** source implementation and unit tests do not prove an action works against DIALux evo.
 
 ## Summary
@@ -12,7 +12,7 @@
 | MCP protocol server | No runnable MCP server entry point was present | Added in this branch; stdio transport |
 | MCP tool schemas | No per-tool MCP input schemas were present | Added in this branch |
 | UI Automation client | `dialux_uia/client.py` allows status/version/modes/dump/select-mode/select-tool/open-copy/import/calculate | Implemented; live writes still gated |
-| PowerShell UI driver | `scripts/dialux_ui.ps1` supports the same six actions | Implemented; local runtime unverified |
+| PowerShell UI driver | `scripts/dialux_ui.ps1` supports status/version/modes/dump/select-mode/select-tool/open-copy/import-luminaire/calculate | Implemented; local runtime action verification pending |
 | Exterior proposal/calculation | `layout.py`, `calculation.py`, `facade.py` | External layout, calculation, facade proposals and bounded aiming optimization |
 | Native DIALux writes | Registry entries are planned and return `CAPABILITY_UNSUPPORTED` | Not implemented |
 | Native calculation | Opt-in button invocation on an exact-path-verified workspace copy; observes a possible disabled-to-enabled UI lifecycle | Partial; calculation success and native result values remain unverified |
@@ -45,6 +45,7 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
 | `dialux_read_native_report` | implemented | Reads a user-supplied DIALux PDF report |
 | `dialux_ui_dump` | partial | Reads a bounded UI Automation tree |
+| `dialux_run_calculation` | partial | Opt-in button invocation on an exact-path-verified workspace copy; observes a bounded button lifecycle but does not verify successful completion/results |
 | `design_propose_layout` | implemented | Produces a placement proposal; no DIALux writes |
 | `design_propose_facade_layout` | implemented | Generates a single-row facade placement/aim proposal and external vertical-lux evaluation |
 | `design_optimize_facade` | implemented | Bounded coordinate search adjusts aim points against external lux/uniformity/hotspot targets; no DIALux writes |
@@ -70,7 +71,6 @@ The following native DIALux write handlers remain planned and intentionally retu
 - `dialux_apply_facade_design`
 - `dialux_configure_luminaire`
 - `dialux_configure_calculation`
-- `dialux_run_calculation`
 - `design_apply_proposal`
 - `dialux_restore_backup`
 
@@ -80,8 +80,7 @@ The repository can submit a supported local IES/LDT/GLDF/ULD photometry file thr
 native File > Import dialog (when catalog-import opt-in is enabled), prepare external calculations from verified
 IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux
 accepted the photometry. The repository cannot yet create native DIALux calculation surfaces,
-place/aim luminaires in the active project, run the native calculation, or export/read back
-native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
+place/aim luminaires in the active project, verify native calculation completion/results, or export native reports automatically. The opt-in calculation action currently verifies preconditions and observes only the button's enabled-state lifecycle. The current UIA bridge has no geometry-selection or viewport-drawing action. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
 
 Adding MCP registration does not solve the observed viewport limitation (no UIA drag/drop or
 geometry patterns). A local, version-specific interactive test is still required before adding
@@ -93,8 +92,7 @@ native write actions.
 2. Start the server from the repository root: `python scripts/run_dialux_mcp.py`.
 3. Connect an MCP client over stdio and confirm the tool list matches the executable inventory.
 4. Invoke `dialux_list_capabilities`; confirm native write tools remain planned.
-5. On a disposable DIALux project only, verify status, version, dump, mode selection and
-   open-copy behavior against the installed DIALux build.
+5. On a disposable DIALux project only, verify status, version, dump, mode selection, tool-tab selection, working-copy path checks, and the calculation button lifecycle against the installed DIALux build. The calculation flag must remain off until the owner intentionally enables it.
 6. Do not enable native project writes until each action has a unique control map,
    preconditions, post-action read-back and rollback evidence.
 
