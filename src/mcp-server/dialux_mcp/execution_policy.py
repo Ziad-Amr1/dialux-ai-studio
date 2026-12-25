@@ -22,6 +22,11 @@ def _workspace() -> Path:
             "workspace is not configured; set DIALUX_AI_WORKSPACE to a dedicated scratch folder"
         )
     root = Path(configured).expanduser().resolve()
+    parts = [part.casefold() for part in root.parts]
+    if any(parts[index : index + 2] == ["dialux", "projects"] for index in range(len(parts) - 1)):
+        raise ExecutionPolicyError(
+            "DIALUX_AI_WORKSPACE must not be inside the live DIALux Projects directory"
+        )
     root.mkdir(parents=True, exist_ok=True)
     return root
 
