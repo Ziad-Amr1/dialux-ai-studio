@@ -49,6 +49,7 @@ from dialux_lighting import (
     search_local_catalog,
     select_dialux_mode,
     select_dialux_tool,
+    invoke_dialux_tool_action,
     validate_gldf_package,
 )
 from dialux_project.report_pdf import DialuxReportError, parse_report_pdf
@@ -290,6 +291,20 @@ def _handle_select_dialux_tool(args: dict[str, Any]) -> dict[str, Any]:
             tool_id=str(args["tool_id"]),
             user_confirmed=bool(args.get("user_confirmed", False)),
             process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_UI_ACTION_ERROR", str(exc))
+    return _ok(result, "local-user-session-ui-automation")
+
+
+def _handle_invoke_dialux_tool_action(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = invoke_dialux_tool_action(
+            tool_id=str(args["tool_id"]),
+            tool_action_id=str(args["tool_action_id"]),
+            user_confirmed=bool(args.get("user_confirmed", False)),
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+            wait_seconds=int(args.get("wait_seconds", 30)),
         )
     except (DialuxBridgeError, KeyError, TypeError, ValueError, OSError) as exc:
         return _err("DIALUX_UI_ACTION_ERROR", str(exc))
@@ -716,6 +731,16 @@ def build_registry() -> dict[str, ToolDefinition]:
             "partial",
             _handle_select_dialux_tool,
             "Select one captured allow-listed DIALux tool tab; does not edit project data",
+        ),
+        ToolDefinition(
+            "dialux_invoke_tool_action",
+            "action",
+            "partial",
+            _handle_invoke_dialux_tool_action,
+            (
+                "Arm a captured DIALux space/lighting draw command or render the native report preview "
+                "on a verified disposable copy; viewport placement and PDF export are not performed"
+            ),
         ),
         ToolDefinition(
             "dialux_ui_status",
