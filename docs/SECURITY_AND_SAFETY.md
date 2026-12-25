@@ -41,8 +41,8 @@ running, import requires an explicit `process_id`; it never silently picks the f
 
 ## Additional safeguards
 
-- The original-project override has been removed. A source path under a DIALux Projects
-  directory is always refused by the UI bridge.
+- The original-project override has been removed. A source project may be read as the input
+  to create a copy, but the UI bridge starts only the copied file inside the workspace.
 - The import dialog button is located by a scoped button-control fallback if its legacy
   AutomationId is unavailable. The result records `ui_language: assumed-en` because menu
   names are still English-first.
