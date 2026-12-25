@@ -20,7 +20,7 @@ A test must be marked integration or compatibility only when it truly needs that
 
 ## PDF parser regression fixtures
 
-tests/fixtures/ contains synthetic DIALux-style PDF fixtures stored as Base64 text (.pdf.b64) so Git can handle them as text. Tests decode them to temporary PDF files before invoking the real parser. Fixtures contain no customer data, real project names, or manufacturer photometry. Coverage includes:
+tests/unit/test_report_pdf_fixtures.py generates three small synthetic DIALux-style PDF fixtures at test time with ReportLab and invokes the real parser. The PDFs are created only in temporary directories and contain no customer data, real project names, or manufacturer photometry. Fixtures contain no customer data, real project names, or manufacturer photometry. Coverage includes:
 - A complete synthetic report with extractable room-list fields.
 - An incomplete report with missing/non-numeric values.
 - A report with no calculation results.
