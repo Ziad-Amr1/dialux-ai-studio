@@ -440,9 +440,16 @@ def parse_report_pages(pages: list[str], source_pdf: str | None = None) -> Proje
         lines = _lines(page)
         if not lines:
             continue
-        first = lines[0]
-        if not first.lower().startswith(("date", "created with")):
-            titles.append(first)
+        title_line = next(
+            (
+                line
+                for line in lines
+                if not line.lower().startswith(("date", "created with"))
+            ),
+            "",
+        )
+        if title_line:
+            titles.append(title_line)
         if index == 0:
             m = re.search(r"Date\s+(\d{4}-\d{2}-\d{2})", page)
             if m:
