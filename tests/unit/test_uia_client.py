@@ -196,3 +196,13 @@ def test_import_menu_inspection_is_read_only(fake_env):
     assert argv[argv.index("-Action") + 1] == "inspect-import-menu"
     assert argv[argv.index("-ProcessId") + 1] == "31128"
     assert "-FilePath" not in argv
+
+
+def test_active_luminaire_inspection_is_read_only(fake_env):
+    result = client.inspect_active_luminaire(process_id=31128)
+
+    assert result == {"ok": True, "action": "inspect-active-luminaire"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "inspect-active-luminaire"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+    assert "-ToolActionId" not in argv
