@@ -179,6 +179,28 @@ def inspect_dialux_ui() -> dict[str, Any]:
         raise DialuxBridgeError(str(exc)) from exc
 
 
+def inspect_dialux_active_luminaire(*, process_id: int | None = None) -> dict[str, Any]:
+    """Read the active LuminaireArrangementTool product and photometry panel."""
+    try:
+        from dialux_uia import UiaError, inspect_active_luminaire
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = inspect_active_luminaire(process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux active luminaire inspection failed"))
+        )
+    return {
+        "status": "active_luminaire_inspected",
+        **result.get("active_luminaire", {}),
+        "provenance": "native-dialux-ui-automation",
+        "project_modified": False,
+    }
+
+
 def inspect_dialux_import_menu(*, process_id: int | None = None) -> dict[str, Any]:
     """Expand and read File > Import options without selecting an import command."""
     try:
