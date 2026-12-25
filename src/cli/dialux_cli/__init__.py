@@ -347,6 +347,7 @@ def cmd_call(args) -> int:
         print("error: tool arguments must be a JSON object", file=sys.stderr)
         return 2
     from jsonschema import ValidationError, validate
+
     from dialux_mcp.tool_schemas import TOOL_SCHEMAS
 
     schema = TOOL_SCHEMAS.get(args.name)
