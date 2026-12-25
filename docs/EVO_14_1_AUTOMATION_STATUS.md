@@ -46,15 +46,17 @@ MCP tool: \`dialux_evo_version\`
 | Apply selected IFC reflectance/material changes into a DIALux project | Not implemented |
 | Extract complete IFC geometry, room boundaries and calculation zones | Not implemented by this material reader |
 | Automatically select manufacturer luminaires from online catalogs | Not implemented; existing catalog works on supplied local IES/LDT data |
-| Place and aim luminaires in DIALux | Not implemented |
-| Run native DIALux calculation | Not implemented |
+| Select captured DIALux tool tabs | Partial: allow-listed tool-tab selection by unique AutomationId with selected-state read-back; session UI only |
+| Place and aim luminaires in DIALux | Not implemented: 3D viewport geometry interactions remain unverified |
+| Invoke native DIALux calculation | Partial: opt-in trigger checks exact build, active project path under the workspace working-copies folder, and a unique enabled button; observes button lifecycle only |
+| Verify native calculation completion/results | Not implemented: native PDF export/read-back is still required for result evidence |
 | Export native results and lighting IFC automatically | Not implemented |
 | Optimization loop against native results | Not implemented |
 | End-to-end acceptance on DIALux 5.14.1.2 | Pending local interactive test |
 
 ## Why native automation is still gated
 
-The installed build is known from the machine inventory, but this repository has not captured a live UI Automation tree from a running 5.14.1.2 window. The current CI runner does not have the user's licensed DIALux desktop. A successful Python test cannot prove a DIALux UI action.
+The installed build and owner-provided UIA trees for DIALux evo 14.1 build 5.14.1.2 are known. The captures identify the visible tool panels, their AutomationIds, enabled states and supported patterns. They do not prove the effect of geometry actions or that the Calculate button finishes a calculation. The current CI runner does not have the user's licensed DIALux desktop. A successful Python test cannot prove a live DIALux UI action.
 
 The repository ADRs also prohibit private API calls, reflection into vendor assemblies, injection, and decompilation-derived integrations until DIAL provides written clarification or legal advice. This implementation uses IFC/GLDF file exchange and the public Windows UI Automation surface only.
 
@@ -79,7 +81,7 @@ Run these commands in an interactive PowerShell session on the Windows machine w
 
 4. Review the output for private project titles, paths, usernames or other sensitive information before sharing it.
 
-The UI dump is read-only. It does not click, import, save, export or calculate. Once the exact controls are visible, the next implementation can add narrowly allow-listed actions with unique-control checks, confirmation gates, result read-back and failure handling.
+The UI dump is read-only. It does not click, import, save, export or calculate. A separate allow-listed `select-tool` action now selects one captured tool tab and verifies its selected state; it does not change project data. The opt-in `calculate` action is available only after strict process/build/workspace path checks and one unique enabled calculation button are verified. It observes a possible disabled-to-enabled button cycle, but that cycle is not proof of successful completion or valid native results. Do not enable it on a production project.
 
 ## Acceptance gates for native calculation
 
@@ -89,10 +91,28 @@ A version-specific calculation workflow is not considered complete until all of 
 2. Import a test IFC and verify the imported building/room structure.
 3. Verify imported surface reflectance in the DIALux UI or supported export.
 4. Import a known test luminaire and verify its photometry identity.
-5. Place one fixture on a known reference position and read back its position/aim.
-6. Trigger one calculation and wait for a completed state (not merely a button click).
-7. Export a native PDF report and verify its project/building/result values.
-8. Compare a small reference calculation and document tolerances.
-9. Repeat on a copy, interrupt a calculation, and verify that failure handling leaves the source untouched.
+5. Select the `LuminaireArrangementTool` tab and verify the selected state without changing project data.
+6. Determine whether the 3D viewport exposes a supported, stable geometry-selection/drawing surface; until proven, do not automate placement/aiming.
+7. On a disposable copy only, opt in to `dialux_run_calculation`, confirm the active document path is inside the workspace working-copies folder, and record the observed button lifecycle.
+8. Manually verify that the native calculation finished, export a native PDF report, and parse the report to verify project/building/result values.
+9. Compare a small reference calculation and document tolerances. Repeat on a copy, interrupt a calculation, and verify that failure handling leaves the source untouched.
 
 Passing CI covers the parser, handlers and pure-Python tests. It does not satisfy the local DIALux acceptance gates above.
+
+
+## Owner UIA evidence and four-stage implementation update
+
+The owner supplied focused UIA dumps for `IfcTool`, `SpaceTool`, `RoomElementTool`, `MaterialTool`,
+`LuminaireArrangementTool`, `LampTool`, `LightSceneTool`, `DwgExportTool` and `IfcExportTool`,
+plus a status/version result, expanded Project Tree and expanded File menu. The executable
+reported an exact file-version match for `5.14.1.2`. The Project Tree capture showed
+`Filters active` and is not a complete inventory of the building model.
+
+Current stage status:
+
+1. **Native UI control — partial:** `dialux_select_tool` selects an exact allow-listed tool tab only if there is one unique enabled TabItem and reads back `IsSelected`. This changes UI context, not project data. It does not automate the opaque 3D viewport.
+2. **Facade workflow — external implementation:** `design_propose_facade_layout` generates explicit mounting and aim coordinates and runs the external vertical-grid calculator from a user-supplied Type-C IES file. It is a proposal, not a DIALux scene edit.
+3. **Native calculation — partial:** `dialux_run_calculation` requires the local `DIALUX_AI_ALLOW_CALCULATION=1` opt-in, exact executable version, exactly one process, the full active document path inside `DIALUX_AI_WORKSPACE/working-copies`, and one uniquely identified enabled `CommonCalculationButton`. It observes the button's enabled-state lifecycle for a bounded interval and always reports `completion_verified=false`.
+4. **Iteration — external implementation:** `design_optimize_facade` runs a bounded aim-point coordinate search against explicit external average-lux, uniformity and hotspot targets. It changes aim points only in the returned proposal, not in DIALux.
+
+Still not proven: native geometry placement/aiming, calculation success, native result read-back without a user-exported PDF, and automatic native report export. These remain release gates, not presumed capabilities.
