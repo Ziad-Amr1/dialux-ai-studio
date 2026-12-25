@@ -5,9 +5,9 @@ must execute inside the user's interactive desktop session; from an isolated age
 desktop the DIALux window is invisible and every action reports ``NOT_RUNNING``/no window.
 
 All actions are allow-listed here and in the PowerShell driver. ``open_copy`` always
-copies first and always refuses a live project under ``DIALux\\Projects``. No arbitrary
-PowerShell is ever constructed: arguments are
-passed as a fixed argument vector, never interpolated into a command string.
+copies the selected source into the configured workspace and starts only that copy. No
+arbitrary PowerShell is ever constructed: arguments are passed as a fixed argument vector,
+never interpolated into a command string.
 """
 
 from __future__ import annotations
