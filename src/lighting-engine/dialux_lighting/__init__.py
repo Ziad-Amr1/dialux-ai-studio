@@ -33,6 +33,7 @@ from .dialux_bridge import (
     prepare_dialux_import_handoff,
     run_dialux_calculation,
     select_dialux_mode,
+    select_dialux_tool,
 )
 from .facade import (
     FacadeGeometry,
@@ -84,6 +85,7 @@ __all__ = [
     "launch_dialux",
     "open_dialux_working_copy",
     "select_dialux_mode",
+    "select_dialux_tool",
     "inspect_dialux_ui",
     "inspect_dialux_version",
     "import_luminaire_file",
