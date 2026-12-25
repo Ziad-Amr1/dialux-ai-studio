@@ -11,14 +11,14 @@
 | Handler registry | `src/mcp-server/dialux_mcp/handlers.py` | Implemented in-process registry |
 | MCP protocol server | No runnable MCP server entry point was present | Added in this branch; stdio transport |
 | MCP tool schemas | No per-tool MCP input schemas were present | Added in this branch |
-| UI Automation client | `dialux_uia/client.py` allows status/version/modes/dump/select-mode/select-tool/open-copy/import/calculate | Implemented; live writes still gated |
-| PowerShell UI driver | `scripts/dialux_ui.ps1` supports status/version/modes/dump/select-mode/select-tool/open-copy/import-luminaire/calculate | Implemented; local runtime action verification pending |
+| UI Automation client | `dialux_uia/client.py` allows status/version/modes/dump/select-mode/select-tool/invoke-tool-action/open-copy/import/calculate | Implemented; native actions remain opt-in and bounded |
+| PowerShell UI driver | `scripts/dialux_ui.ps1` supports status/version/modes/dump/select-mode/select-tool/invoke-tool-action/open-copy/import-luminaire/calculate | Syntax verified in CI; live actions still require owner test |
 | Exterior proposal/calculation | `layout.py`, `calculation.py`, `facade.py` | External layout, calculation, facade proposals and bounded aiming optimization |
 | Native DIALux writes | Registry entries are planned and return `CAPABILITY_UNSUPPORTED` | Not implemented |
 | Native calculation | Opt-in button invocation on an exact-path-verified workspace copy; observes a possible disabled-to-enabled UI lifecycle | Partial; calculation success and native result values remain unverified |
-| Luminaire insertion/aiming | Tool tabs can be selected; no verified geometry placement or aiming in the opaque 3D viewport | Not implemented natively |
-| Calculation surface creation | No verified native surface creation handler | Not implemented |
-| Save/export automation | User-supplied native PDF reports can be parsed; no verified automatic native export/save | Not implemented natively |
+| Luminaire insertion/aiming | The DrawPoint/DrawLine/DrawRectangle etc. native commands can be armed from the selected LuminaireArrangementTool; 3D viewport gesture and object read-back are not implemented | Partial command arming; actual placement not automated |
+| Calculation surface creation | Rectangle/circle/polygon contour commands can be armed from SpaceTool; viewport gesture and resulting Space read-back are not implemented | Partial command arming; actual creation not automated |
+| Save/export automation | Native OutputTree render command can be invoked and report viewer/Print readiness checked; PDF save/export remains manual | Partial preview rendering; no automatic file export |
 
 ## Executable MCP inventory
 
@@ -40,11 +40,13 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_open_working_copy` | partial | Copies source and opens only the workspace copy; workspace required |
 | `dialux_select_mode` | partial | Changes the active UI mode; automatic session action |
 | `dialux_select_tool` | partial | Selects one captured allow-listed tool tab by unique AutomationId and verifies selection; session UI only |
+| `dialux_invoke_tool_action` | partial | On an opt-in verified workspace copy, invokes only captured action IDs under a selected tool: space contour, luminaire arrangement or OutputTree report render. Draw/place requires a separate viewport gesture; report preview is not a PDF export |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
 | `dialux_read_native_report` | implemented | Reads a user-supplied DIALux PDF report |
 | `dialux_ui_dump` | partial | Reads a bounded UI Automation tree |
+
 | `dialux_run_calculation` | partial | Opt-in button invocation on an exact-path-verified workspace copy; observes a bounded button lifecycle but does not verify successful completion/results |
 | `design_propose_layout` | implemented | Produces a placement proposal; no DIALux writes |
 | `design_propose_facade_layout` | implemented | Generates a single-row facade placement/aim proposal and external vertical-lux evaluation |
@@ -76,11 +78,7 @@ The following native DIALux write handlers remain planned and intentionally retu
 
 ## Important limitations for the exterior project
 
-The repository can submit a supported local IES/LDT/GLDF/ULD photometry file through the
-native File > Import dialog (when catalog-import opt-in is enabled), prepare external calculations from verified
-IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux
-accepted the photometry. The repository cannot yet create native DIALux calculation surfaces,
-place/aim luminaires in the active project, verify native calculation completion/results, or export native reports automatically. The opt-in calculation action currently verifies preconditions and observes only the button's enabled-state lifecycle. The current UIA bridge has no geometry-selection or viewport-drawing action. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
+The repository can submit a supported local IES/LDT/GLDF/ULD photometry file through the native File > Import dialog (when catalog-import opt-in is enabled), prepare external calculations from verified IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux accepted the photometry. A new opt-in `dialux_invoke_tool_action` can invoke only these observed control pairs: LuminaireArrangementTool with DrawRectangle/DrawPolygon/DrawCircle/DrawLine/DrawPoint; SpaceTool with rectangle/circle/polygon contour; OutputTreeTool with RenderProjectDocument. It requires exact build 5.14.1.2, a full active-document path inside the workspace working-copies folder, a unique selected tool tab and a unique enabled descendant button. Draw/place calls only arm the DIALux command: 3D viewport gestures and native object read-back are not implemented. Output rendering is reported ready only when the native report viewer and Print button are observed; PDF export is not performed. Native calculation completion/results remain unverified. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
 
 Adding MCP registration does not solve the observed viewport limitation (no UIA drag/drop or
 geometry patterns). A local, version-specific interactive test is still required before adding
@@ -92,14 +90,14 @@ native write actions.
 2. Start the server from the repository root: `python scripts/run_dialux_mcp.py`.
 3. Connect an MCP client over stdio and confirm the tool list matches the executable inventory.
 4. Invoke `dialux_list_capabilities`; confirm native write tools remain planned.
-5. On a disposable DIALux project only, verify status, version, dump, mode selection, tool-tab selection, working-copy path checks, and the calculation button lifecycle against the installed DIALux build. The calculation flag must remain off until the owner intentionally enables it.
-6. Do not enable native project writes until each action has a unique control map,
-   preconditions, post-action read-back and rollback evidence.
+5. On a disposable DIALux project only, verify status/version, select SpaceTool and invoke `aid_AddRectangleContour`; complete a small test contour manually in the viewport, then confirm the new Space in Project Tree. Repeat for LuminaireArrangementTool + `aid_DrawPoint` and verify the placed luminaire identity/position. The invoke action itself does not complete either viewport gesture.
+6. Select OutputTreeTool, invoke `aid_RenderProjectDocument`, confirm the native report viewer and Print button, then save a test PDF manually inside the workspace and parse it with `dialux_read_native_report`.
+7. Only after a disposable-copy owner test, separately evaluate the opt-in native calculation button lifecycle. A button state cycle is not a completion/result read-back.
+8. Do not enable broader native writes until every action has a unique control map, preconditions, post-action object read-back and rollback evidence.
 
 ## Safety boundary
 
-No DIALux project was opened, edited, imported, saved, or calculated by this repository change.
-No private DIALux API, reflection, injection, or undocumented IPC was added.
+This repository change only adds the allow-listed invoke path. No DIALux project was opened or edited by this code change. The invoke path requires a local opt-in and a verified workspace copy; it reports that no project element creation or project write was verified. No private DIALux API, reflection, injection, or undocumented IPC was added.
 
 
 ## Latest implementation update — four-stage workflow audit
@@ -114,3 +112,14 @@ Based on `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1` and the owner-prov
 | 4. Iteration | `design_optimize_facade` runs bounded coordinate search over aim points and compares external average lux, U0 and hotspot targets. | External iteration implemented. Native calculate → read native results → edit native scene loop is not implemented. |
 
 The facade optimizer leaves luminaire mounting coordinates, quantity, type and photometry unchanged. Its scope is only aim-point adjustment in an external proposal. All native geometry write, native save and native export handlers remain unavailable.
+
+
+## Owner-captured native controls added in this update
+
+| DIALux tool | Allowed AutomationIds | Effect of invoke call |
+|---|---|---|
+| `LuminaireArrangementTool` | `aid_DrawRectangle`, `aid_DrawPolygon`, `aid_DrawCircle`, `aid_DrawLine`, `aid_DrawPoint` | Arms the selected arrangement command only; a user viewport gesture and object read-back are still required |
+| `SpaceTool` | `aid_AddRectangleContour`, `aid_AddCircleContour`, `aid_AddPolygonContour` | Arms the selected Space contour command only; a user viewport gesture and Space read-back are still required |
+| `OutputTreeTool` | `aid_RenderProjectDocument` | Renders the native report preview; the tool checks for the report viewer and enabled Print button but does not create a PDF |
+
+The native command invoke API is not a generic click primitive. It enforces exact tool/action pairs in Python and again in PowerShell, selected-tab context, unique descendant button identity, enabled state, exact build, and workspace-copy path. The separate `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in is required.
