@@ -34,6 +34,7 @@ from dialux_lighting import (
     inspect_dialux_active_luminaire,
     inspect_dialux_import_menu,
     inspect_dialux_project_tree,
+    inspect_dialux_report_save_menu,
     inspect_dialux_ui,
     inspect_dialux_version,
     invoke_dialux_tool_action,
@@ -427,6 +428,16 @@ def _handle_dialux_inspect_import_menu(args: dict[str, Any]) -> dict[str, Any]:
     return _ok(result, "native-dialux-ui-automation")
 
 
+def _handle_dialux_inspect_report_save_menu(args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        result = inspect_dialux_report_save_menu(
+            process_id=int(args["process_id"]) if args.get("process_id") is not None else None,
+        )
+    except (DialuxBridgeError, TypeError, ValueError, OSError) as exc:
+        return _err("DIALUX_REPORT_SAVE_MENU_ERROR", str(exc))
+    return _ok(result, "native-dialux-ui-automation")
+
+
 def _handle_dialux_inspect_project_tree(args: dict[str, Any]) -> dict[str, Any]:
     try:
         result = inspect_dialux_project_tree(
@@ -794,6 +805,16 @@ def build_registry() -> dict[str, ToolDefinition]:
             (
                 "Expand File > Import and list available import menu options; does not select "
                 "an option, open a file or modify the DIALux project"
+            ),
+        ),
+        ToolDefinition(
+            "dialux_inspect_report_save_menu",
+            "read",
+            "partial",
+            _handle_dialux_inspect_report_save_menu,
+            (
+                "Read the native OutputTree Save as menu formats after report preview is ready; "
+                "does not select a format, open a dialog or write a file"
             ),
         ),
         ToolDefinition(
