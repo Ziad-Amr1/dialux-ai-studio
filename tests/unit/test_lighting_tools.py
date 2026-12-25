@@ -115,7 +115,8 @@ def test_facade_and_dialux_handoff_tools_are_registered():
     assert tools["dialux_run_calculation"]["status"] == "planned"
 
 
-def test_rgb_gldf_handler_rejects_incomplete_channels(tmp_path):
+def test_rgb_gldf_handler_rejects_incomplete_channels(tmp_path, monkeypatch):
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
     result = dispatch(
         "facade_build_rgb_gldf",
         {
@@ -131,28 +132,25 @@ def test_rgb_gldf_handler_rejects_incomplete_channels(tmp_path):
     assert result["error"]["code"] == "GLDF_BUILD_ERROR"
 
 
-def test_dialux_launch_requires_explicit_confirmation():
-    result = dispatch(
-        "dialux_launch",
-        {"executable_path": "C:/DIALux/DIALux.exe", "user_confirmed": False},
-    )
+def test_dialux_launch_is_denied_without_standing_permission(monkeypatch):
+    monkeypatch.delenv("DIALUX_AI_ALLOW_LAUNCH", raising=False)
+    result = dispatch("dialux_launch", {"executable_path": "C:/DIALux/DIALux.exe"})
     assert result["ok"] is False
-    assert result["error"]["code"] == "DIALUX_LAUNCH_ERROR"
-    assert "user_confirmed=true" in result["error"]["message"]
+    assert result["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
 
 
-def test_dialux_ui_actions_require_confirmation_before_touching_desktop():
+def test_dialux_ui_actions_use_workspace_policy_and_run_without_per_call_confirmation(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("DIALUX_AI_WORKSPACE", str(tmp_path))
     open_result = dispatch(
         "dialux_open_working_copy",
-        {"project_path": "C:/projects/test.evo", "user_confirmed": False},
+        {"project_path": "C:/projects/test.evo"},
     )
     assert open_result["ok"] is False
     assert open_result["error"]["code"] == "DIALUX_OPEN_COPY_ERROR"
 
-    mode_result = dispatch(
-        "dialux_select_mode",
-        {"mode": "LightingDesignMode", "user_confirmed": False},
-    )
+    mode_result = dispatch("dialux_select_mode", {"mode": "LightingDesignMode"})
     assert mode_result["ok"] is False
     assert mode_result["error"]["code"] == "DIALUX_UI_ACTION_ERROR"
 
@@ -182,13 +180,13 @@ def test_native_report_reader_is_registered_and_rejects_missing_pdf():
 
 
 
-def test_dialux_luminaire_import_is_registered_and_confirmation_gated():
+def test_dialux_luminaire_import_is_denied_without_catalog_opt_in(monkeypatch):
     tools = {tool["name"]: tool for tool in list_tools()}
     assert tools["dialux_import_luminaire_file"]["status"] == "partial"
+    monkeypatch.delenv("DIALUX_AI_ALLOW_CATALOG_IMPORT", raising=False)
     result = dispatch(
         "dialux_import_luminaire_file",
-        {"file_path": "C:/lighting/test.ies", "user_confirmed": False},
+        {"file_path": "C:/lighting/test.ies"},
     )
     assert result["ok"] is False
-    assert result["error"]["code"] == "DIALUX_LUMINAIRE_IMPORT_ERROR"
-    assert "user_confirmed=true" in result["error"]["message"]
+    assert result["error"]["code"] == "EXECUTION_POLICY_BLOCKED"
