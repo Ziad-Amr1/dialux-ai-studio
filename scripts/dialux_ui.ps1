@@ -342,8 +342,10 @@ try {
       throw 'OUTPUT_TREE_TAB_NOT_SELECTED: select OutputTreeTool first'
     }
 
-    $viewers = @(Find-ElementsById @($outputTab) '_reportViewerControl')
-    $printButtons = @(Find-ElementsById @($outputTab) 'ButtonPrintDocument')
+    # Report viewer and Save as controls belong to OutputModeControl, not the
+    # OutputTreeTool TabItem. Search at the DIALux top-level window scope.
+    $viewers = @(Find-ElementsById $windows '_reportViewerControl')
+    $printButtons = @(Find-ElementsById $windows 'ButtonPrintDocument')
     if ($viewers.Count -ne 1 -or
         $viewers[0].Current.ClassName -ne 'StiWpfViewerControl') {
       throw "REPORT_VIEWER_NOT_UNIQUE_OR_WRONG_TYPE: found $($viewers.Count)"
@@ -354,7 +356,7 @@ try {
       throw 'REPORT_PRINT_BUTTON_NOT_UNIQUE_OR_DISABLED'
     }
 
-    $saveMenus = @(Find-ElementsById @($outputTab) 'MenuSaveAs')
+    $saveMenus = @(Find-ElementsById $windows 'MenuSaveAs')
     if ($saveMenus.Count -ne 1 -or
         $saveMenus[0].Current.ControlType -ne [System.Windows.Automation.ControlType]::Menu) {
       throw "REPORT_SAVE_MENU_NOT_UNIQUE_OR_WRONG_TYPE: found $($saveMenus.Count)"
