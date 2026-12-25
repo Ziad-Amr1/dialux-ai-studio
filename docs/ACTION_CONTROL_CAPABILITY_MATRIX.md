@@ -22,10 +22,11 @@
 
 ## Executable MCP inventory
 
-The MCP server exposes only registry entries with a non-null handler, status other than
-`planned`, and kind other than `write`. File-writing handlers are withheld until an
-operation-hash-bound, single-use approval-token flow and output-path confinement exist.
-The status prefix is included in each tool description.
+The MCP server exposes registry entries with a non-null handler and status other than
+`planned`. All calls pass through the shared execution policy in `dispatch`. File-writing
+handlers are exposed but can create only new outputs inside `DIALUX_AI_WORKSPACE`; the same
+rule applies to CLI dispatch. Persistent application actions are denied by default and use
+local environment opt-ins. The status prefix is included in each tool description.
 
 | Tool | Registry status | Effect |
 |---|---|---|
@@ -50,8 +51,8 @@ The status prefix is included in each tool description.
 
 ## Withheld file-writing and native write tools
 
-Existing file-writing handlers are not exposed to MCP until approval-token gating and
-output-path confinement are implemented:
+Workspace-confined file-writing handlers are now exposed to MCP and CLI through the shared
+policy. The following native DIALux write handlers remain planned and unsupported:
 
 - `facade_build_rgb_gldf` — writes a GLDF package.
 - `dialux_prepare_import_handoff` — writes an import manifest.
@@ -76,7 +77,7 @@ native File > Import dialog (after confirmation), prepare external calculations 
 IES photometry, and calculate a vertical facade grid. The import action only confirms that the file dialog closed; it does not prove that DIALux
 accepted the photometry. The repository cannot yet create native DIALux calculation surfaces,
 place/aim luminaires in the active project, run the native calculation, or export/read back
-native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action.
+native results automatically. The current UIA bridge has no geometry-selection or viewport-drawing action. The execution policy removes per-call confirmation booleans for ordinary actions, confines generated files to a configured workspace, and keeps persistent catalog import/launch opt-in.
 
 Adding MCP registration does not solve the observed viewport limitation (no UIA drag/drop or
 geometry patterns). A local, version-specific interactive test is still required before adding
