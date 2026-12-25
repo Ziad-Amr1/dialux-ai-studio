@@ -44,7 +44,7 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_inspect_project_tree` | partial | Read-only snapshot of currently visible ProjectTreeTool list items, names/AutomationIds, expanded state and active-filter warning; it does not expand groups or clear filters |
 | `dialux_inspect_import_menu` | partial | Expands File > Import and lists visible MenuItem options; it never selects a format, opens a file or commits an import |
 | `dialux_inspect_active_luminaire` | partial | Reads visible active-luminaire identity texts and technical metadata fields; it is a catalog/panel definition, not proof of a placed instance |
-| `dialux_inspect_report_save_menu` | partial | Requires OutputTreeTool/report preview, expands the observed Save as menu and lists visible format options; does not choose a format, open a save dialog or write a file |
+| `dialux_inspect_report_save_menu` | partial | Requires OutputTreeTool/report preview, checks the OutputMode report viewer, then expands the observed `MenuSaveAs` / `Save as...` menu at window scope and lists visible format options; does not choose a format, open a save dialog or write a file |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
