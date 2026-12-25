@@ -132,8 +132,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     ),
     "dialux_evo_version": _object(),
     "dialux_open_working_copy": _object(
-        {"project_path": _string(), "work_dir": _string(), "user_confirmed": {"type": "boolean"}},
-        ("project_path", "user_confirmed"),
+        {"project_path": _string(), "work_dir": _string()},
+        ("project_path",),
     ),
     "dialux_import_luminaire_file": _object(
         {
@@ -141,9 +141,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 "Absolute path to a local .ies, .ldt, .gldf, .uld, .cib or .ltl file."
             ),
             "process_id": _integer(1),
-            "user_confirmed": {"type": "boolean"},
-        },
-        ("file_path", "user_confirmed"),
+         },
+        ("file_path",),
     ),
     "dialux_select_mode": _object(
         {
@@ -158,14 +157,13 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                     "OutputMode",
                 ],
             },
-            "user_confirmed": {"type": "boolean"},
-        },
-        ("mode", "user_confirmed"),
+         },
+        ("mode",),
     ),
     "dialux_ui_status": _object(),
     "dialux_launch": _object(
-        {"executable_path": _string(), "user_confirmed": {"type": "boolean"}},
-        ("executable_path", "user_confirmed"),
+        {"executable_path": _string()},
+        ("executable_path",),
     ),
     "dialux_read_native_report": _object({"pdf_path": _string()}, ("pdf_path",)),
     "dialux_ui_dump": _object({"depth": _integer(1), "max_nodes": _integer(1)}),
