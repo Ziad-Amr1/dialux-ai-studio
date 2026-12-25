@@ -27,7 +27,11 @@ param(
   [string]$FilePath,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
-  [string]$WorkDir = (Join-Path $env:TEMP 'dialux-ai-open'),
+  [string]$WorkDir = $(if ($env:DIALUX_AI_WORKSPACE) {
+    Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies'
+  } else {
+    Join-Path $env:TEMP 'dialux-ai-open'
+  }),
   [int]$MaxDepth = 6,
   [int]$MaxNodes = 1500,
   [int]$WaitSeconds = 60
@@ -120,9 +124,19 @@ try {
   if ($Action -eq 'open-copy') {
     if (-not $Evo) { throw 'open-copy requires -Evo <path>' }
     $src = (Resolve-Path -LiteralPath $Evo).Path
-    New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+    if (-not $env:DIALUX_AI_WORKSPACE) {
+      throw 'WORKSPACE_NOT_CONFIGURED: set DIALUX_AI_WORKSPACE before opening a working copy'
+    }
+    $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
+    $workPath = [System.IO.Path]::GetFullPath($WorkDir)
+    $workspacePrefix = $workspaceRoot.TrimEnd([char[]]@('\\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $workPath.Equals($workspaceRoot, [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not $workPath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      throw "WORKSPACE_PATH_DENIED: working-copy destination must stay inside $workspaceRoot"
+    }
+    New-Item -ItemType Directory -Force -Path $workPath | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-    $target = Join-Path $WorkDir ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
+    $target = Join-Path $workPath ((Split-Path $src -LeafBase) + "_copy_$stamp.evo")
     if (Test-Path -LiteralPath $target) { throw "WORKING_COPY_ALREADY_EXISTS: $target" }
     Copy-Item -LiteralPath $src -Destination $target
     $before = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
