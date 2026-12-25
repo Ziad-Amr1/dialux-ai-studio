@@ -241,8 +241,14 @@ def run_dialux_calculation(
     """Invoke native calculation and observe button state; this does not verify results."""
     if not user_confirmed:
         raise DialuxBridgeError("user_confirmed=true is required before calculating")
-    if isinstance(wait_seconds, bool) or not isinstance(wait_seconds, int) or not 1 <= wait_seconds <= 600:
-        raise DialuxBridgeError("wait_seconds must be an integer between 1 and 600")
+    if (
+        isinstance(wait_seconds, bool)
+        or not isinstance(wait_seconds, int)
+        or not 1 <= wait_seconds <= 600
+    ):
+        raise DialuxBridgeError(
+            "wait_seconds must be an integer between 1 and 600"
+        )
     try:
         from dialux_uia import UiaError, calculate
     except ImportError as exc:
