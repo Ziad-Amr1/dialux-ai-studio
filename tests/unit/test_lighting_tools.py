@@ -339,3 +339,33 @@ def test_native_report_render_action_has_a_distinct_allowlisted_tool_pair(monkey
     assert seen["tool_action_id"] == "aid_RenderProjectDocument"
     assert result["data"]["report_view_ready"] is True
     assert result["data"]["pdf_export_performed"] is False
+
+
+def test_project_tree_inspection_is_registered_as_read_only(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_project_tree"]["status"] == "partial"
+    assert tools["dialux_inspect_project_tree"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "project_tree_inspected",
+            "visible_node_count": 2,
+            "filters_active": True,
+            "nodes": [
+                {"label": "Site 1", "automation_id": "Site 1"},
+                {"label": "Furniture and objects", "automation_id": "Site 1_Furniture and objects"},
+            ],
+            "read_only": True,
+            "project_modified": False,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_project_tree", fake_inspect)
+    result = dispatch("dialux_inspect_project_tree", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["filters_active"] is True
+    assert seen["process_id"] == 31128
