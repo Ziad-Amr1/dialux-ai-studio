@@ -20,9 +20,11 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy','import-luminaire')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
+  [string]$FilePath,
+  [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
   [string]$WorkDir = (Join-Path $env:TEMP 'dialux-ai-open'),
   [switch]$AllowOriginal,
@@ -40,6 +42,48 @@ function Get-MainWindow([int]$pidValue) {
     $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $pidValue)
     return [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
   } catch { return $null }
+}
+
+
+function Get-ProcessWindows([int]$pidValue) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $pidValue)
+  return [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+    [System.Windows.Automation.TreeScope]::Children, $cond)
+}
+function Find-ElementById($windows, [string]$automationId) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $automationId)
+  foreach ($window in $windows) {
+    if ($null -eq $window) { continue }
+    $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if ($null -ne $element) { return $element }
+  }
+  return $null
+}
+function Find-MenuItemByName($windows, [string]$name) {
+  $typeCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::MenuItem)
+  $nameCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+  $cond = New-Object System.Windows.Automation.AndCondition($typeCond, $nameCond)
+  foreach ($window in $windows) {
+    if ($null -eq $window) { continue }
+    $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if ($null -ne $element) { return $element }
+  }
+  return $null
+}
+function Expand-MenuItem($element) {
+  try {
+    $element.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+  } catch { throw "MENU_EXPAND_FAILED: $($_.Exception.Message)" }
+}
+function Invoke-UIAElement($element) {
+  try {
+    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  } catch { throw "UIA_INVOKE_FAILED: $($_.Exception.Message)" }
 }
 
 function Get-TopTabs($win) {
@@ -94,6 +138,7 @@ try {
   }
 
   $procs = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)
+  if ($ProcessId -gt 0) { $procs = @($procs | Where-Object { $_.Id -eq $ProcessId }) }
   $result.processes = @($procs | ForEach-Object {
     @{ name = $_.Name; pid = $_.Id; responding = $_.Responding; title = $_.MainWindowTitle; handle = [int64]$_.MainWindowHandle }
   })
@@ -106,6 +151,81 @@ try {
 
   if ($Action -eq 'dump') {
     $result.dump = Invoke-Dump $procs $MaxDepth $MaxNodes
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 6 -Compress
+    exit 0
+  }
+
+
+  if ($Action -eq 'import-luminaire') {
+    if (-not $FilePath) { throw 'import-luminaire requires -FilePath' }
+    $resolvedFile = (Resolve-Path -LiteralPath $FilePath -ErrorAction Stop).Path
+    $extension = [System.IO.Path]::GetExtension($resolvedFile).ToLowerInvariant()
+    if ($extension -notin @('.ies', '.ldt', '.gldf', '.uld', '.cib', '.ltl')) {
+      throw "UNSUPPORTED_LUMINAIRE_FILE: $extension"
+    }
+    $targetProcess = $procs | Select-Object -First 1
+    $windows = @(Get-ProcessWindows $targetProcess.Id)
+    $fileMenu = Find-MenuItemByName $windows 'File'
+    if ($null -eq $fileMenu) { throw 'FILE_MENU_NOT_FOUND' }
+    Expand-MenuItem $fileMenu
+    Start-Sleep -Milliseconds 250
+    $windows = @(Get-ProcessWindows $targetProcess.Id)
+    $importMenu = Find-MenuItemByName $windows 'Import'
+    if ($null -eq $importMenu) { throw 'IMPORT_MENU_NOT_FOUND' }
+    Expand-MenuItem $importMenu
+    Start-Sleep -Milliseconds 250
+    $windows = @(Get-ProcessWindows $targetProcess.Id)
+    $luminaireCommand = Find-ElementById $windows 'ImportLuminaire'
+    if ($null -eq $luminaireCommand) { throw 'IMPORT_LUMINAIRE_COMMAND_NOT_FOUND' }
+    Invoke-UIAElement $luminaireCommand
+
+    $dialogWindow = $null
+    $fileNameEdit = $null
+    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+      $windows = @(Get-ProcessWindows $targetProcess.Id)
+      foreach ($window in $windows) {
+        $candidate = Find-ElementById @($window) '1148'
+        if ($null -ne $candidate -and
+            $candidate.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) {
+          $dialogWindow = $window
+          $fileNameEdit = $candidate
+          break
+        }
+      }
+      if ($null -ne $fileNameEdit) { break }
+      Start-Sleep -Milliseconds 250
+    }
+    if ($null -eq $fileNameEdit) { throw 'OPEN_DIALOG_FILENAME_FIELD_NOT_FOUND' }
+    try {
+      $fileNameEdit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($resolvedFile)
+    } catch { throw "OPEN_DIALOG_SET_FILENAME_FAILED: $($_.Exception.Message)" }
+
+    $openButton = Find-ElementById @($dialogWindow) '1'
+    if ($null -eq $openButton -or
+        $openButton.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
+      throw 'OPEN_DIALOG_BUTTON_NOT_FOUND'
+    }
+    Invoke-UIAElement $openButton
+
+    $dialogClosed = $false
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+      $windows = @(Get-ProcessWindows $targetProcess.Id)
+      $stillOpen = $false
+      foreach ($window in $windows) {
+        if ($null -ne (Find-ElementById @($window) '1148')) { $stillOpen = $true; break }
+      }
+      if (-not $stillOpen) { $dialogClosed = $true; break }
+      Start-Sleep -Milliseconds 250
+    }
+    if (-not $dialogClosed) { throw 'OPEN_DIALOG_DID_NOT_CLOSE' }
+    $result.import = @{
+      file_name = [System.IO.Path]::GetFileName($resolvedFile)
+      process_id = $targetProcess.Id
+      dialog_closed = $true
+      verification = 'file_dialog_closed_only'
+      note = 'Verify the luminaire appears in the DIALux catalog; no fixture was placed and no calculation was run.'
+    }
     $result.ok = $true
     $result | ConvertTo-Json -Depth 6 -Compress
     exit 0
