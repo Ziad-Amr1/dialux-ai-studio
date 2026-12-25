@@ -9,9 +9,7 @@ def test_every_exposed_handler_has_an_mcp_schema():
     exposed = {
         name
         for name, definition in REGISTRY.items()
-        if definition.handler is not None
-        and definition.status != "planned"
-        and definition.kind != "write"
+        if definition.handler is not None and definition.status != "planned"
     }
     assert exposed == set(TOOL_SCHEMAS)
 
