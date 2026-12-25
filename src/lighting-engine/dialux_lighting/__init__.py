@@ -25,9 +25,9 @@ from .configuration import ConfigurationError, LuminaireConfiguration
 from .dialux_bridge import (
     DialuxBridgeError,
     dump_dialux_ui,
+    import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
-    import_luminaire_file,
     launch_dialux,
     open_dialux_working_copy,
     prepare_dialux_import_handoff,
