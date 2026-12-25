@@ -25,6 +25,7 @@ from .configuration import ConfigurationError, LuminaireConfiguration
 from .dialux_bridge import (
     DialuxBridgeError,
     dump_dialux_ui,
+    import_luminaire_file,
     inspect_dialux_ui,
     inspect_dialux_version,
     launch_dialux,
@@ -79,6 +80,7 @@ __all__ = [
     "select_dialux_mode",
     "inspect_dialux_ui",
     "inspect_dialux_version",
+    "import_luminaire_file",
     "dump_dialux_ui",
     "search_local_catalog",
     "candela_at",

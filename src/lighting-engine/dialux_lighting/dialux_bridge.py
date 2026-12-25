@@ -226,3 +226,50 @@ def dump_dialux_ui(*, depth: int = 5, max_nodes: int = 1000) -> dict[str, Any]:
             str(result.get("error", "DIALux UIA could not inspect the current window"))
         )
     return result
+
+
+
+def import_luminaire_file(
+    *,
+    file_path: str,
+    user_confirmed: bool,
+    process_id: int | None = None,
+) -> dict[str, Any]:
+    """Submit a local photometry file through the native File > Import dialog.
+
+    Dialog closure confirms only that the file selection was submitted; it does not prove
+    that DIALux parsed the file, added it to the catalog, or placed a fixture.
+    """
+    if not user_confirmed:
+        raise DialuxBridgeError(
+            "user_confirmed=true is required before importing a luminaire file"
+        )
+    source = Path(file_path).expanduser().resolve()
+    allowed = {".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"}
+    if not source.is_file() or source.suffix.lower() not in allowed:
+        raise DialuxBridgeError(
+            f"file_path must be an existing supported photometry file: {source}"
+        )
+    try:
+        from dialux_uia import UiaError
+        from dialux_uia import import_luminaire_file as uia_import
+    except ImportError as exc:
+        raise DialuxBridgeError("dialux_uia bridge is not available in this runtime") from exc
+    try:
+        result = uia_import(source, process_id=process_id)
+    except UiaError as exc:
+        raise DialuxBridgeError(str(exc)) from exc
+    if not result.get("ok"):
+        raise DialuxBridgeError(
+            str(result.get("error", "DIALux luminaire import was not submitted"))
+        )
+    return {
+        "status": "file_selection_submitted",
+        "file_name": source.name,
+        "process_id": process_id,
+        "dialog_closed": bool(result.get("import", {}).get("dialog_closed")),
+        "verification": "file_dialog_closed_only",
+        "native_calculation_started": False,
+        "fixture_placed": False,
+        "next_step": "Verify the luminaire is available in the DIALux catalog before placement.",
+    }

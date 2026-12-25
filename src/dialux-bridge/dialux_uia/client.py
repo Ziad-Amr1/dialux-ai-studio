@@ -18,7 +18,10 @@ import subprocess  # noqa: S404 - fixed argv, no shell
 import sys
 from pathlib import Path
 
-ALLOWED_ACTIONS = frozenset({"status", "version", "modes", "dump", "select-mode", "open-copy"})
+ALLOWED_ACTIONS = frozenset(
+    {"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire"}
+)
+LUMINAIRE_FILE_SUFFIXES = frozenset({".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"})
 DIALUX_MODES = (
     "ProjectInfoMode",
     "BuildingConstructionMode",
@@ -59,6 +62,8 @@ def run_action(
     *,
     mode: str | None = None,
     evo: str | Path | None = None,
+    file_path: str | Path | None = None,
+    process_id: int | None = None,
     work_dir: str | Path | None = None,
     allow_original: bool = False,
     depth: int = 6,
@@ -72,6 +77,14 @@ def run_action(
         raise UiaError(f"action not allowed: {action}")
     if action == "select-mode" and mode not in DIALUX_MODES:
         raise UiaError(f"mode not allowed: {mode}")
+    if action == "import-luminaire":
+        if file_path is None:
+            raise UiaError("import-luminaire requires file_path")
+        candidate = Path(file_path).expanduser().resolve()
+        if not candidate.is_file() or candidate.suffix.lower() not in LUMINAIRE_FILE_SUFFIXES:
+            raise UiaError(f"unsupported or missing luminaire file: {candidate}")
+    if process_id is not None and process_id < 1:
+        raise UiaError("process_id must be a positive PID")
 
     argv = [
         _powershell_executable(),
@@ -88,6 +101,10 @@ def run_action(
     ]
     if mode:
         argv += ["-Mode", mode]
+    if action == "import-luminaire" and file_path is not None:
+        argv += ["-FilePath", str(Path(file_path).expanduser().resolve())]
+    if process_id is not None:
+        argv += ["-ProcessId", str(process_id)]
     if evo is not None:
         source = Path(evo).expanduser().resolve()
         if not source.is_file():
@@ -146,3 +163,8 @@ def open_copy(evo: str | Path, **kwargs) -> dict:
 def version(**kwargs) -> dict:
     """Read the running DIALux executable file version without changing the UI."""
     return run_action("version", **kwargs)
+
+
+def import_luminaire_file(file_path: str | Path, **kwargs) -> dict:
+    """Submit a supported local photometry file through DIALux File > Import."""
+    return run_action("import-luminaire", file_path=file_path, **kwargs)

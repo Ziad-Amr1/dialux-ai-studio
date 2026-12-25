@@ -179,3 +179,16 @@ def test_native_report_reader_is_registered_and_rejects_missing_pdf():
     result = dispatch("dialux_read_native_report", {"pdf_path": "missing-dialux-report.pdf"})
     assert result["ok"] is False
     assert result["error"]["code"] == "DIALUX_REPORT_ERROR"
+
+
+
+def test_dialux_luminaire_import_is_registered_and_confirmation_gated():
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_import_luminaire_file"]["status"] == "partial"
+    result = dispatch(
+        "dialux_import_luminaire_file",
+        {"file_path": "C:/lighting/test.ies", "user_confirmed": False},
+    )
+    assert result["ok"] is False
+    assert result["error"]["code"] == "DIALUX_LUMINAIRE_IMPORT_ERROR"
+    assert "user_confirmed=true" in result["error"]["message"]
