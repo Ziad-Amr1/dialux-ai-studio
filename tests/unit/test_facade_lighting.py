@@ -192,3 +192,73 @@ def test_fixture_type_reports_mounting_setback_and_aiming() -> None:
     assert mounting["setback_from_facade_m"] == pytest.approx(2.0)
     assert mounting["mounting_height_above_facade_base_m"] == pytest.approx(0.5)
     assert "surface texture" in mounting["type_specific_review"]
+
+
+def test_facade_layout_proposal_generates_explicit_positions_and_external_result() -> None:
+    from dialux_lighting.facade import propose_facade_layout
+
+    proposal = propose_facade_layout(
+        FacadeGeometry(width_m=1, height_m=1, grid_spacing_m=1),
+        photometry(),
+        luminaire_type="wall_washer",
+        count=1,
+        setback_m=2,
+        mounting_height_m=0.5,
+        aim_height_m=0.5,
+        margin_m=0.1,
+    )
+    assert proposal["native_dialux"] is False
+    assert proposal["provenance"] == "external-facade-layout-proposal"
+    assert proposal["layout"]["count"] == 1
+    placement = proposal["placements"][0]
+    assert placement["position_m"]["x"] == pytest.approx(2.0)
+    assert placement["position_m"]["y"] == pytest.approx(0.5)
+    assert placement["aim_point_m"]["x"] == pytest.approx(0.0)
+    assert proposal["external_calculation"]["provenance"] == "external-photometric-calculation"
+
+
+def test_facade_layout_proposal_rejects_non_exterior_setback() -> None:
+    from dialux_lighting.facade import propose_facade_layout
+
+    with pytest.raises(FacadeLightingError, match="setback_m"):
+        propose_facade_layout(
+            FacadeGeometry(width_m=1, height_m=1),
+            photometry(),
+            luminaire_type="wall_washer",
+            count=1,
+            setback_m=0,
+            mounting_height_m=0.5,
+            aim_height_m=0.5,
+        )
+
+
+def test_facade_optimizer_is_bounded_and_reports_external_provenance() -> None:
+    from dialux_lighting.facade import optimize_facade_aiming
+
+    facade = FacadeGeometry(width_m=1, height_m=1, grid_spacing_m=1)
+    initial = fixture()
+    baseline = calculate_facade_grid(facade, [initial])
+    optimized = optimize_facade_aiming(
+        facade,
+        [initial],
+        target_average_lux=baseline.average_vertical_lux,
+        minimum_uniformity_u0=1.0,
+        max_iterations=2,
+        aim_step_m=0.5,
+    )
+    assert optimized["native_dialux"] is False
+    assert optimized["provenance"] == "external-facade-optimization"
+    assert optimized["optimization_scope"] == "aim_points_only"
+    assert optimized["final"]["all_targets_met"] is True
+    assert optimized["evaluations"] >= 1
+    assert optimized["final"]["score"] <= optimized["initial"]["score"]
+
+
+def test_facade_optimizer_requires_at_least_one_target() -> None:
+    from dialux_lighting.facade import optimize_facade_aiming
+
+    with pytest.raises(FacadeLightingError, match="at least one lighting target"):
+        optimize_facade_aiming(
+            FacadeGeometry(width_m=1, height_m=1),
+            [fixture()],
+        )
