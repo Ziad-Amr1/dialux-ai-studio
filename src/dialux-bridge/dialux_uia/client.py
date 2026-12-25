@@ -18,7 +18,9 @@ import subprocess  # noqa: S404 - fixed argv, no shell
 import sys
 from pathlib import Path
 
-ALLOWED_ACTIONS = frozenset({"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire"})
+ALLOWED_ACTIONS = frozenset(
+    {"status", "version", "modes", "dump", "select-mode", "open-copy", "import-luminaire"}
+)
 LUMINAIRE_FILE_SUFFIXES = frozenset({".ies", ".ldt", ".gldf", ".uld", ".cib", ".ltl"})
 DIALUX_MODES = (
     "ProjectInfoMode",
