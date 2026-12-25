@@ -468,3 +468,11 @@ def test_report_save_menu_inspection_is_read_only_mcp_tool(monkeypatch):
     assert result["data"]["file_written"] is False
     assert result["data"]["save_dialog_opened"] is False
     assert seen["process_id"] == 31128
+
+
+def test_report_save_menu_tool_is_exposed_read_only():
+    from dialux_mcp import list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_report_save_menu"]["kind"] == "read"
+    assert tools["dialux_inspect_report_save_menu"]["status"] == "partial"
