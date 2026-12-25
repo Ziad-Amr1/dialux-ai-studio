@@ -168,7 +168,7 @@ MCP tools:
 - `dialux_inspect_project_tree`: reads visible tree nodes after ProjectTreeTool is selected; filters/collapsed groups limit completeness.
 - `dialux_inspect_active_luminaire`: reads visible active-luminaire identity and technical metadata from LuminaireArrangementTool; it does not identify a placed instance.
 - `dialux_inspect_import_menu`: expands File > Import and lists options without starting an import.
-- `dialux_inspect_report_save_menu`: expands the native OutputTree `Save as...` menu and reads visible export formats; it does not open a save dialog or write a file.
+- `dialux_inspect_report_save_menu`: expands the native OutputMode report `Save as...` menu and reads visible export formats; it does not open a save dialog or write a file.
 - `dialux_ui_status`: reads process/window status from the current interactive Windows session.
 - `dialux_ui_dump`: captures a bounded, read-only UI control tree so a Calculate-button action can be designed from the exact installed build rather than guessed.
 - `dialux_read_native_report`: parses a PDF exported by DIALux evo and preserves native-report provenance.
