@@ -1,6 +1,6 @@
 # Action & Control Capability Matrix
 
-**Audit baseline:** `main` at `6dca717db1374379096da37d92844b7c220a48bb`  
+**Audit baseline:** `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1`  
 **Scope:** repository code and tests; no local DIALux runtime was available to this audit.  
 **Rule:** source implementation and unit tests do not prove an action works against DIALux evo.
 
@@ -11,14 +11,14 @@
 | Handler registry | `src/mcp-server/dialux_mcp/handlers.py` | Implemented in-process registry |
 | MCP protocol server | No runnable MCP server entry point was present | Added in this branch; stdio transport |
 | MCP tool schemas | No per-tool MCP input schemas were present | Added in this branch |
-| UI Automation client | `dialux_uia/client.py` allows status/version/modes/dump/select-mode/open-copy | Implemented; local runtime unverified |
+| UI Automation client | `dialux_uia/client.py` allows status/version/modes/dump/select-mode/select-tool/open-copy/import/calculate | Implemented; live writes still gated |
 | PowerShell UI driver | `scripts/dialux_ui.ps1` supports the same six actions | Implemented; local runtime unverified |
-| Exterior proposal/calculation | `layout.py`, `calculation.py`, `facade.py` | External proposal/calculation only |
+| Exterior proposal/calculation | `layout.py`, `calculation.py`, `facade.py` | External layout, calculation, facade proposals and bounded aiming optimization |
 | Native DIALux writes | Registry entries are planned and return `CAPABILITY_UNSUPPORTED` | Not implemented |
-| Native calculation | No verified trigger/progress/result read-back workflow | Not implemented |
-| Luminaire insertion/aiming | No verified placement handler | Not implemented |
+| Native calculation | Opt-in button invocation on an exact-path-verified workspace copy; observes a possible disabled-to-enabled UI lifecycle | Partial; calculation success and native result values remain unverified |
+| Luminaire insertion/aiming | Tool tabs can be selected; no verified geometry placement or aiming in the opaque 3D viewport | Not implemented natively |
 | Calculation surface creation | No verified native surface creation handler | Not implemented |
-| Save/export automation | No verified native write/export sequence | Not implemented |
+| Save/export automation | User-supplied native PDF reports can be parsed; no verified automatic native export/save | Not implemented natively |
 
 ## Executable MCP inventory
 
@@ -39,12 +39,15 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_evo_version` | partial | Reads the running executable version |
 | `dialux_open_working_copy` | partial | Copies source and opens only the workspace copy; workspace required |
 | `dialux_select_mode` | partial | Changes the active UI mode; automatic session action |
+| `dialux_select_tool` | partial | Selects one captured allow-listed tool tab by unique AutomationId and verifies selection; session UI only |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
 | `dialux_read_native_report` | implemented | Reads a user-supplied DIALux PDF report |
 | `dialux_ui_dump` | partial | Reads a bounded UI Automation tree |
 | `design_propose_layout` | implemented | Produces a placement proposal; no DIALux writes |
+| `design_propose_facade_layout` | implemented | Generates a single-row facade placement/aim proposal and external vertical-lux evaluation |
+| `design_optimize_facade` | implemented | Bounded coordinate search adjusts aim points against external lux/uniformity/hotspot targets; no DIALux writes |
 | `design_parse_requirements` | implemented | Validates tagged lighting requirements |
 | `luminaire_configure_variant` | implemented | Validates variant metadata; does not mutate photometry |
 | `design_calculate_external` | implemented | External horizontal illuminance calculation |
@@ -99,3 +102,17 @@ native write actions.
 
 No DIALux project was opened, edited, imported, saved, or calculated by this repository change.
 No private DIALux API, reflection, injection, or undocumented IPC was added.
+
+
+## Latest implementation update — four-stage workflow audit
+
+Based on `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1` and the owner-provided DIALux evo 14.1 UIA captures:
+
+| Stage | New code capability | Truthful state |
+|---|---|---|
+| 1. Native UI control | `dialux_select_tool` selects one of the captured tool tabs by exact allow-listed AutomationId, requires a unique enabled TabItem and reads back `IsSelected`. | Session UI selection is implemented. Geometry placement inside the 3D viewport is still blocked: the viewport is not exposed as a verified geometry control. |
+| 2. Facade workflow | `design_propose_facade_layout` creates explicit positions/aim points from user-supplied dimensions, IES photometry, count, setback and target height; it also runs the external vertical-grid estimator. | External proposal + estimate implemented. No native placement is performed. |
+| 3. Native calculation | `dialux_run_calculation` verifies build 5.14.1.2, exact active project path inside the workspace working-copies folder, one unique enabled Calculate button, then observes enabled-state changes for a bounded period. | Partial. A button state cycle is not proof of successful calculation. Native result read-back still requires a user-exported PDF. |
+| 4. Iteration | `design_optimize_facade` runs bounded coordinate search over aim points and compares external average lux, U0 and hotspot targets. | External iteration implemented. Native calculate → read native results → edit native scene loop is not implemented. |
+
+The facade optimizer leaves luminaire mounting coordinates, quantity, type and photometry unchanged. Its scope is only aim-point adjustment in an external proposal. All native geometry write, native save and native export handlers remain unavailable.
