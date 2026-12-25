@@ -12,6 +12,7 @@
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
     select-tool  select one captured, allow-listed tool tab (session UI only)
+    invoke-tool-action arm one captured UI command on a verified workspace copy (opt-in)
     calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
@@ -23,11 +24,12 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','open-copy','import-luminaire','calculate')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','invoke-tool-action','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
   [string]$FilePath,
-  [ValidateSet('IfcTool','SpaceTool','RoomElementTool','MaterialTool','LuminaireArrangementTool','LampTool','LightSceneTool','DwgExportTool','IfcExportTool')][string]$ToolId,
+  [ValidateSet('IfcTool','SpaceTool','RoomElementTool','MaterialTool','LuminaireArrangementTool','LampTool','LightSceneTool','DwgExportTool','IfcExportTool','DrawingTool','SiteTool','StoreyTool','BuildingOpeningTool','FacadeElementTool','RoofTool','CeilingTool','OpeningTool','FurnitureTool','JointTool','FilterTool','MaintenanceFactorTool','EnergyPerformanceTool','EmergencyLightingLuminaireArrangementTool','LinesAndTextTool','MultiSelectionTool','ViewTool','ProjectTreeTool','OutputTreeTool','OutputLayoutTool','RaytraceTool','WorkplaneTool','TaskAreaTool','ActivityAreaTool','RoomMainSurfacesTool','EmergencyLightingAreasTool','ObtrusiveLightTool')][string]$ToolId,
+  [ValidateSet('aid_DrawRectangle','aid_DrawPolygon','aid_DrawCircle','aid_DrawLine','aid_DrawPoint','aid_AddRectangleContour','aid_AddCircleContour','aid_AddPolygonContour','aid_RenderProjectDocument')][string]$ToolActionId,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
   [string]$WorkDir,
@@ -305,6 +307,148 @@ try {
     }
     $result.ok = $true
     $result | ConvertTo-Json -Depth 6 -Compress
+    exit 0
+  }
+
+  if ($Action -eq 'invoke-tool-action') {
+    if (-not $ToolId -or -not $ToolActionId) {
+      throw 'invoke-tool-action requires -ToolId and -ToolActionId'
+    }
+    if ($env:DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS -ne '1') {
+      throw 'NATIVE_UI_ACTIONS_NOT_ENABLED: set DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1 for disposable-copy UI actions'
+    }
+    if (-not $env:DIALUX_AI_WORKSPACE) { throw 'WORKSPACE_NOT_CONFIGURED' }
+    if ($procs.Count -ne 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+
+    $approvedActions = @{
+      'LuminaireArrangementTool' = @(
+        'aid_DrawRectangle', 'aid_DrawPolygon', 'aid_DrawCircle', 'aid_DrawLine', 'aid_DrawPoint'
+      )
+      'SpaceTool' = @(
+        'aid_AddRectangleContour', 'aid_AddCircleContour', 'aid_AddPolygonContour'
+      )
+      'OutputTreeTool' = @('aid_RenderProjectDocument')
+    }
+    if (-not $approvedActions.ContainsKey($ToolId) -or
+        $ToolActionId -notin $approvedActions[$ToolId]) {
+      throw "TOOL_ACTION_PAIR_NOT_ALLOWLISTED: $ToolId / $ToolActionId"
+    }
+
+    $target = $procs[0]
+    $version = [string](Get-Item -LiteralPath $target.Path).VersionInfo.FileVersion
+    if ($version.Trim() -ne '5.14.1.2') { throw "VERSION_UNSUPPORTED: $version" }
+
+    $title = [string]$target.MainWindowTitle
+    $titleMatch = [regex]::Match(
+      $title, '^(?<project>.+?\.evo)\*?(?:\s+-\s+DIALux evo\b|$)',
+      [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if (-not $titleMatch.Success) {
+      throw 'PROJECT_PATH_NOT_READABLE_FROM_TITLE: refusing native UI actions because the active document path cannot be verified'
+    }
+    $openPath = [System.IO.Path]::GetFullPath($titleMatch.Groups['project'].Value)
+    $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
+    $copyRoot = [System.IO.Path]::GetFullPath((Join-Path $workspaceRoot 'working-copies'))
+    $copyPath = [System.IO.Path]::GetFullPath($openPath)
+    $copyPrefix = $copyRoot
+    if (-not $copyPrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+      $copyPrefix += [System.IO.Path]::DirectorySeparatorChar
+    }
+    if (-not $copyPath.StartsWith($copyPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not (Test-Path -LiteralPath $copyPath -PathType Leaf)) {
+      throw "NOT_A_VERIFIED_WORKING_COPY: active document path is not inside $copyRoot"
+    }
+
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $windows = @(Get-ProcessWindows $target.Id)
+    $toolMatches = @(Find-ElementsById $windows $ToolId)
+    if ($toolMatches.Count -ne 1) {
+      throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($toolMatches.Count) controls"
+    }
+    $toolTab = $toolMatches[0]
+    if ($toolTab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem) {
+      throw "TOOL_TAB_WRONG_CONTROL_TYPE: $ToolId"
+    }
+    if (-not $toolTab.Current.IsEnabled) { throw "TOOL_TAB_DISABLED: $ToolId" }
+    $selectionPattern = $null
+    if (-not $toolTab.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selectionPattern)) {
+      throw "TOOL_TAB_SELECTION_PATTERN_UNAVAILABLE: $ToolId"
+    }
+    if (-not $selectionPattern.Current.IsSelected) {
+      throw "TOOL_TAB_NOT_SELECTED: select $ToolId first; no automatic mode switching is performed"
+    }
+
+    $actionMatches = @(Find-ElementsById @($toolTab) $ToolActionId)
+    if ($actionMatches.Count -ne 1) {
+      throw "TOOL_ACTION_NOT_UNIQUE: $ToolActionId matched $($actionMatches.Count) controls under $ToolId"
+    }
+    $actionButton = $actionMatches[0]
+    if ($actionButton.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
+      throw "TOOL_ACTION_WRONG_CONTROL_TYPE: $ToolActionId"
+    }
+    if (-not $actionButton.Current.IsEnabled) {
+      throw "TOOL_ACTION_DISABLED: $ToolActionId"
+    }
+    $invokePattern = $null
+    if (-not $actionButton.TryGetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern, [ref]$invokePattern)) {
+      throw "TOOL_ACTION_INVOKE_PATTERN_UNAVAILABLE: $ToolActionId"
+    }
+
+    $preInvokeName = [string]$actionButton.Current.Name
+    $preInvokeEnabled = [bool]$actionButton.Current.IsEnabled
+    $invokePattern.Invoke()
+
+    $result.tool_action = @{
+      process_id = $target.Id
+      working_copy = $copyPath
+      tool_id = $ToolId
+      tool_action_id = $ToolActionId
+      action_name = $preInvokeName
+      pre_invoke_enabled = $preInvokeEnabled
+      native_command_invoked = $true
+      project_element_created = $false
+      project_write_verified = $false
+    }
+
+    if ($ToolActionId -eq 'aid_RenderProjectDocument') {
+      $reportReady = $false
+      $printEnabled = $false
+      $viewerFound = $false
+      $deadline = (Get-Date).AddSeconds([Math]::Min(60, [Math]::Max(5, $WaitSeconds)))
+      while ((Get-Date) -lt $deadline) {
+        $windows = @(Get-ProcessWindows $target.Id)
+        $viewers = @(Find-ElementsById $windows '_reportViewerControl')
+        $printButtons = @(Find-ElementsById $windows 'ButtonPrintDocument')
+        $viewerFound = ($viewers.Count -eq 1 -and
+          $viewers[0].Current.ClassName -eq 'StiWpfViewerControl')
+        $printEnabled = ($printButtons.Count -eq 1 -and
+          $printButtons[0].Current.IsEnabled)
+        if ($viewerFound -and $printEnabled) { $reportReady = $true; break }
+        Start-Sleep -Milliseconds 500
+      }
+      $result.tool_action.report_view_ready = $reportReady
+      $result.tool_action.report_viewer_found = $viewerFound
+      $result.tool_action.print_button_enabled = $printEnabled
+      $result.tool_action.pdf_export_performed = $false
+      $result.tool_action.next_step = if ($reportReady) {
+        'The native report preview is ready. Use DIALux Save as or Print to create the PDF; this action did not write a file.'
+      } else {
+        'The render command was invoked, but the native report viewer/Print control was not confirmed.'
+      }
+    } else {
+      $result.tool_action.viewport_gesture_required = $true
+      $result.tool_action.scene_interaction_completed = $false
+      $result.tool_action.next_step = (
+        'DIALux draw/place mode is armed. A user must interact with the 3D viewport to define geometry/placement. ' +
+        'No screen coordinates were guessed and no object creation is claimed.'
+      )
+    }
+
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 8 -Compress
     exit 0
   }
 
