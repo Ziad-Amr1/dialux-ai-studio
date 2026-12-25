@@ -41,6 +41,7 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_select_mode` | partial | Changes the active UI mode; automatic session action |
 | `dialux_select_tool` | partial | Selects one captured allow-listed tool tab by unique AutomationId and verifies selection; session UI only |
 | `dialux_invoke_tool_action` | partial | On an opt-in verified workspace copy, invokes only captured action IDs under a selected tool: space contour, luminaire arrangement or OutputTree report render. Draw/place requires a separate viewport gesture; report preview is not a PDF export |
+| `dialux_inspect_project_tree` | partial | Read-only snapshot of currently visible ProjectTreeTool list items, names/AutomationIds, expanded state and active-filter warning; it does not expand groups or clear filters |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
@@ -90,7 +91,7 @@ native write actions.
 2. Start the server from the repository root: `python scripts/run_dialux_mcp.py`.
 3. Connect an MCP client over stdio and confirm the tool list matches the executable inventory.
 4. Invoke `dialux_list_capabilities`; confirm native write tools remain planned.
-5. On a disposable DIALux project only, verify status/version, select SpaceTool and invoke `aid_AddRectangleContour`; complete a small test contour manually in the viewport, then confirm the new Space in Project Tree. Repeat for LuminaireArrangementTool + `aid_DrawPoint` and verify the placed luminaire identity/position. The invoke action itself does not complete either viewport gesture.
+5. On a disposable DIALux project only, verify status/version, select SpaceTool and invoke `aid_AddRectangleContour`; complete a small test contour manually in the viewport, then confirm the new Space in Project Tree. Invoke `dialux_inspect_project_tree` and verify the tree entry; note any active filters/collapsed groups. Repeat for LuminaireArrangementTool + `aid_DrawPoint` and verify the placed luminaire identity/position. The invoke action itself does not complete either viewport gesture.
 6. Select OutputTreeTool, invoke `aid_RenderProjectDocument`, confirm the native report viewer and Print button, then save a test PDF manually inside the workspace and parse it with `dialux_read_native_report`.
 7. Only after a disposable-copy owner test, separately evaluate the opt-in native calculation button lifecycle. A button state cycle is not a completion/result read-back.
 8. Do not enable broader native writes until every action has a unique control map, preconditions, post-action object read-back and rollback evidence.
@@ -108,7 +109,7 @@ Based on `main` at `871a1ca2fec460e0e9a1a7cad815304bcf3423d1` and the owner-prov
 |---|---|---|
 | 1. Native UI control | `dialux_select_tool` selects one of the captured tool tabs by exact allow-listed AutomationId, requires a unique enabled TabItem and reads back `IsSelected`. | Session UI selection is implemented. Geometry placement inside the 3D viewport is still blocked: the viewport is not exposed as a verified geometry control. |
 | 2. Facade workflow | `design_propose_facade_layout` creates explicit positions/aim points from user-supplied dimensions, IES photometry, count, setback and target height; it also runs the external vertical-grid estimator. | External proposal + estimate implemented. No native placement is performed. |
-| 3. Native calculation | `dialux_run_calculation` verifies build 5.14.1.2, exact active project path inside the workspace working-copies folder, one unique enabled Calculate button, then observes enabled-state changes for a bounded period. | Partial. A button state cycle is not proof of successful calculation. Native result read-back still requires a user-exported PDF. |
+| 3. Native calculation | `dialux_run_calculation` verifies build 5.14.1.2, exact active project path inside the workspace working-copies folder, one unique enabled Calculate button and its `CalculationCommandText` child; it observes the button plus the documented “Cancel calculation” label transition for a bounded period. | Partial. A label/button return-to-idle cycle is not proof of successful calculation. Native result read-back still requires a user-exported PDF. |
 | 4. Iteration | `design_optimize_facade` runs bounded coordinate search over aim points and compares external average lux, U0 and hotspot targets. | External iteration implemented. Native calculate → read native results → edit native scene loop is not implemented. |
 
 The facade optimizer leaves luminaire mounting coordinates, quantity, type and photometry unchanged. Its scope is only aim-point adjustment in an external proposal. All native geometry write, native save and native export handlers remain unavailable.
@@ -123,3 +124,8 @@ The facade optimizer leaves luminaire mounting coordinates, quantity, type and p
 | `OutputTreeTool` | `aid_RenderProjectDocument` | Renders the native report preview; the tool checks for the report viewer and enabled Print button but does not create a PDF |
 
 The native command invoke API is not a generic click primitive. It enforces exact tool/action pairs in Python and again in PowerShell, selected-tab context, unique descendant button identity, enabled state, exact build, and workspace-copy path. The separate `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` opt-in is required.
+
+
+### Project Tree read-back limits
+
+`dialux_inspect_project_tree` requires the captured `ProjectTreeTool` tab to be selected. It returns only currently visible `ListItem` nodes and their visible labels/AutomationIds, plus whether the UI displays `Filters active`. It does not clear filters, reveal hidden elements or expand collapsed nodes. A missing node in this snapshot is therefore not proof that an object does not exist.
