@@ -10,7 +10,10 @@ from typing import Any
 from .handlers import REGISTRY
 
 
-def _object(properties: dict[str, Any] | None = None, required: tuple[str, ...] = ()) -> dict[str, Any]:
+def _object(
+    properties: dict[str, Any] | None = None,
+    required: tuple[str, ...] = (),
+) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": properties or {},
