@@ -11,7 +11,7 @@
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
-    calculate   press the calculation button, on a working copy only (opt-in)
+    select-tool  select one captured, allow-listed tool tab (session UI only)\n    calculate   press the calculation button and observe its enabled-state lifecycle (opt-in)
   Luminaire import is a separate opt-in catalog action. It never edits/saves the source
   project; opening a project always requires a disposable working copy.
 
@@ -22,16 +22,16 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','open-copy','import-luminaire','calculate')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('status','version','modes','dump','select-mode','select-tool','open-copy','import-luminaire','calculate')][string]$Action,
   [ValidateSet('ProjectInfoMode','BuildingConstructionMode','LightingDesignMode','ResultMode','ExportMode','OutputMode')][string]$Mode,
   [string]$Evo,
-  [string]$FilePath,
+  [string]$FilePath,\n  [ValidateSet('IfcTool','SpaceTool','RoomElementTool','MaterialTool','LuminaireArrangementTool','LampTool','LightSceneTool','DwgExportTool','IfcExportTool')][string]$ToolId,
   [int]$ProcessId = 0,
   [string]$ProcessName = 'DIALux_x64',
   [string]$WorkDir,
   [int]$MaxDepth = 6,
   [int]$MaxNodes = 1500,
-  [int]$WaitSeconds = 60
+  [ValidateRange(1,600)][int]$WaitSeconds = 30
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,6 +61,18 @@ function Find-ElementById($windows, [string]$automationId) {
     if ($null -ne $element) { return $element }
   }
   return $null
+}
+
+function Find-ElementsById($windows, [string]$automationId) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $automationId)
+  $matches = New-Object System.Collections.Generic.List[object]
+  foreach ($window in $windows) {
+    if ($null -eq $window) { continue }
+    $found = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    foreach ($element in $found) { $matches.Add($element) }
+  }
+  return $matches.ToArray()
 }
 function Find-MenuItemByName($windows, [string]$name) {
   $typeCond = New-Object System.Windows.Automation.PropertyCondition(
@@ -257,11 +269,48 @@ try {
     exit 0
   }
 
+  if ($Action -eq 'select-tool') {
+    if (-not $ToolId) { throw 'select-tool requires -ToolId' }
+    if ($ProcessId -eq 0 -and $procs.Count -ne 1) {
+      throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
+    }
+    if ($procs.Count -ne 1) { throw "DIALUX_PROCESS_NOT_UNIQUE: found $($procs.Count)" }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $windows = @(Get-ProcessWindows $procs[0].Id)
+    $matches = @(Find-ElementsById $windows $ToolId)
+    if ($matches.Count -ne 1) { throw "TOOL_TAB_NOT_UNIQUE: $ToolId matched $($matches.Count) controls" }
+    $toolTab = $matches[0]
+    if ($toolTab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem) {
+      throw "TOOL_TAB_WRONG_CONTROL_TYPE: $ToolId"
+    }
+    if (-not $toolTab.Current.IsEnabled) { throw "TOOL_TAB_DISABLED: $ToolId" }
+    $selectionPattern = $null
+    if (-not $toolTab.TryGetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selectionPattern)) {
+      throw "TOOL_TAB_SELECTION_PATTERN_UNAVAILABLE: $ToolId"
+    }
+    $selectionPattern.Select()
+    Start-Sleep -Milliseconds 150
+    $isSelected = [bool]$selectionPattern.Current.IsSelected
+    if (-not $isSelected) { throw "TOOL_TAB_SELECTION_NOT_CONFIRMED: $ToolId" }
+    $result.tool_selection = @{
+      process_id = $procs[0].Id
+      automation_id = $ToolId
+      name = [string]$toolTab.Current.Name
+      selected = $true
+      project_modified = $false
+      note = 'Selected the DIALux tool tab only; no geometry or project data was changed.'
+    }
+    $result.ok = $true
+    $result | ConvertTo-Json -Depth 6 -Compress
+    exit 0
+  }
+
   if ($Action -eq 'calculate') {
     # Fails closed: every precondition must hold before anything is pressed.
     if ($env:DIALUX_AI_ALLOW_CALCULATION -ne '1') { throw 'CALCULATION_NOT_ENABLED' }
     if (-not $env:DIALUX_AI_WORKSPACE) { throw 'WORKSPACE_NOT_CONFIGURED' }
-    if ($procs.Count -gt 1) {
+    if ($procs.Count -ne 1) {
       throw "AMBIGUOUS_DIALUX_PROCESS: found $($procs.Count) instances; pass -ProcessId"
     }
     $target = $procs[0]
@@ -269,28 +318,77 @@ try {
     if ($version.Trim() -ne '5.14.1.2') { throw "VERSION_UNSUPPORTED: $version" }
 
     $title = [string]$target.MainWindowTitle
-    if ($title -notmatch '([^\\/]+_copy_\d{8}_\d{6}\.evo)') {
-      throw 'NOT_A_WORKING_COPY: open the project with open-copy first'
+    $titleMatch = [regex]::Match(
+      $title, '^(?<project>.+?\.evo)\*?(?:\s+-\s+DIALux evo\b|$)',
+      [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    if (-not $titleMatch.Success) {
+      throw 'PROJECT_PATH_NOT_READABLE_FROM_TITLE: refusing calculation because the active document path cannot be verified'
     }
-    $copyName = $Matches[1]
-    $copyPath = Join-Path (Join-Path $env:DIALUX_AI_WORKSPACE 'working-copies') $copyName
-    if (-not (Test-Path -LiteralPath $copyPath -PathType Leaf)) {
-      throw "NOT_A_WORKING_COPY: $copyName is not in the workspace working-copies folder"
+    $openPath = [System.IO.Path]::GetFullPath($titleMatch.Groups['project'].Value)
+    $workspaceRoot = [System.IO.Path]::GetFullPath($env:DIALUX_AI_WORKSPACE)
+    $copyRoot = [System.IO.Path]::GetFullPath((Join-Path $workspaceRoot 'working-copies'))
+    $copyPath = [System.IO.Path]::GetFullPath($openPath)
+    $copyPrefix = $copyRoot
+    if (-not $copyPrefix.EndsWith([string][System.IO.Path]::DirectorySeparatorChar)) {
+      $copyPrefix += [string][System.IO.Path]::DirectorySeparatorChar
+    }
+    if (-not $copyPath.StartsWith($copyPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not (Test-Path -LiteralPath $copyPath -PathType Leaf)) {
+      throw "NOT_A_VERIFIED_WORKING_COPY: active document path is not inside $copyRoot"
     }
 
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    $cond = New-Object System.Windows.Automation.PropertyCondition(
-      [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CommonCalculationButton')
-    $buttons = @()
-    foreach ($window in @(Get-ProcessWindows $target.Id)) {
-      foreach ($found in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
-        $buttons += $found
-      }
-    }
+    $windows = @(Get-ProcessWindows $target.Id)
+    $buttons = @(Find-ElementsById $windows 'CommonCalculationButton')
     if ($buttons.Count -ne 1) { throw "CALCULATION_BUTTON_NOT_UNIQUE: found $($buttons.Count)" }
+    if ($buttons[0].Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) {
+      throw 'CALCULATION_CONTROL_WRONG_TYPE'
+    }
     if (-not $buttons[0].Current.IsEnabled) { throw 'CALCULATION_BUTTON_DISABLED' }
+
     Invoke-UIAElement $buttons[0]
-    $result.calculation = @{ process_id = $target.Id; working_copy = $copyName }
+    $startedSignal = $false
+    $idleSignal = $false
+    $observedEnabled = $null
+    $watchStart = Get-Date
+    $startDeadline = $watchStart.AddSeconds([Math]::Min(10, $WaitSeconds))
+    while ((Get-Date) -lt $startDeadline) {
+      try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
+      if ($observedEnabled -eq $false) { $startedSignal = $true; break }
+      Start-Sleep -Milliseconds 250
+    }
+
+    if ($startedSignal) {
+      $idleDeadline = (Get-Date).AddSeconds($WaitSeconds)
+      while ((Get-Date) -lt $idleDeadline) {
+        try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
+        if ($observedEnabled -eq $true) { $idleSignal = $true; break }
+        Start-Sleep -Milliseconds 500
+      }
+    } else {
+      try { $observedEnabled = [bool]$buttons[0].Current.IsEnabled } catch { $observedEnabled = $null }
+    }
+
+    $status = 'invoked_but_lifecycle_not_observed'
+    if ($startedSignal -and $idleSignal) {
+      $status = 'button_disabled_then_reenabled'
+    } elseif ($startedSignal) {
+      $status = 'button_still_disabled_or_unreadable_at_timeout'
+    }
+    $result.calculation = @{
+      process_id = $target.Id
+      working_copy = $copyPath
+      button_automation_id = 'CommonCalculationButton'
+      pre_invoke_enabled = $true
+      post_observed_enabled = $observedEnabled
+      start_signal_observed = $startedSignal
+      idle_signal_observed = $idleSignal
+      wait_seconds = $WaitSeconds
+      status = $status
+      completion_verified = $false
+      native_result_readback_required = $true
+      note = 'A disabled-to-enabled button cycle is only a UI lifecycle signal. It does not prove successful completion or validate native lighting results.'
+    }
     $result.ok = $true
     $result | ConvertTo-Json -Depth 6 -Compress
     exit 0
