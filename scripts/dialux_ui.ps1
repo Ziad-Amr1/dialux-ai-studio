@@ -11,7 +11,8 @@
     dump        read-only: bounded UIA tree (Name/ControlType/AutomationId/ClassName/patterns)
     select-mode view-only: switch to an allow-listed InteractionMode tab
     open-copy   copy a .evo and open the COPY (never the original) via the OS association
-  It never edits/saves/imports/exports/calculates and never touches the original project.
+  Luminaire import is a separate opt-in catalog action. It never edits/saves the source
+  project; opening a project always requires a disposable working copy.
 
 .EXAMPLE
   powershell -NoProfile -File scripts\dialux_ui.ps1 -Action status
