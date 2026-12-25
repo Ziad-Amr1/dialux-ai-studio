@@ -434,3 +434,37 @@ def test_active_luminaire_inspection_is_read_only_mcp_tool(monkeypatch):
     assert result["data"]["placement_instance_verified"] is False
     assert result["data"]["fields"]["TotalLuminaireFlux_1"] == "4000"
     assert seen["process_id"] == 31128
+
+
+def test_report_save_menu_inspection_is_read_only_mcp_tool(monkeypatch):
+    from dialux_mcp import handlers, list_tools
+
+    tools = {tool["name"]: tool for tool in list_tools()}
+    assert tools["dialux_inspect_report_save_menu"]["status"] == "partial"
+    assert tools["dialux_inspect_report_save_menu"]["kind"] == "read"
+
+    seen = {}
+    def fake_inspect(**kwargs):
+        seen.update(kwargs)
+        return {
+            "status": "report_save_menu_inspected",
+            "report_viewer_confirmed": True,
+            "print_button_enabled": True,
+            "save_menu_expanded": True,
+            "format_option_count": 2,
+            "format_options": [
+                {"name": "PDF", "automation_id": "ExportPdf", "enabled": True},
+                {"name": "HTML", "automation_id": "ExportHtml", "enabled": True},
+            ],
+            "save_dialog_opened": False,
+            "file_written": False,
+            "read_only": True,
+        }
+
+    monkeypatch.setattr(handlers, "inspect_dialux_report_save_menu", fake_inspect)
+    result = dispatch("dialux_inspect_report_save_menu", {"process_id": 31128})
+    assert result["ok"] is True
+    assert result["data"]["read_only"] is True
+    assert result["data"]["file_written"] is False
+    assert result["data"]["save_dialog_opened"] is False
+    assert seen["process_id"] == 31128
