@@ -329,9 +329,9 @@ def cmd_call(args) -> int:
     from dialux_mcp import dispatch
 
     raw = args.arguments
-    if args.arguments_file:
-        raw = Path(args.arguments_file).read_text(encoding="utf-8-sig")
     try:
+        if args.arguments_file:
+            raw = Path(args.arguments_file).read_text(encoding="utf-8-sig")
         arguments = json.loads(raw) if raw else {}
     except json.JSONDecodeError as exc:
         print(f"error: invalid JSON arguments at line {exc.lineno}, column {exc.colno}: {exc.msg}", file=sys.stderr)
