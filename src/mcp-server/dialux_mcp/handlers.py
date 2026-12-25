@@ -738,11 +738,9 @@ def build_registry() -> dict[str, ToolDefinition]:
             "partial",
             _handle_invoke_dialux_tool_action,
             (
-                (
-                    "Arm a captured DIALux space/lighting draw command or render the "
-                    "native report preview on a verified disposable copy; viewport "
-                    "placement and PDF export are not performed"
-                )
+                "Arm captured DIALux draw commands or render the native report "
+                "preview on a verified disposable copy; viewport placement and "
+                "PDF export are not performed"
             ),
         ),
         ToolDefinition(
