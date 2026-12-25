@@ -47,7 +47,9 @@ MCP tool: \`dialux_evo_version\`
 | Extract complete IFC geometry, room boundaries and calculation zones | Not implemented by this material reader |
 | Automatically select manufacturer luminaires from online catalogs | Not implemented; existing catalog works on supplied local IES/LDT data |
 | Select captured DIALux tool tabs | Partial: allow-listed tool-tab selection by unique AutomationId with selected-state read-back; session UI only |
-| Place and aim luminaires in DIALux | Not implemented: 3D viewport geometry interactions remain unverified |
+| Arm native space contours | Partial: `SpaceTool` rectangle/circle/polygon contour button can be invoked on a verified disposable copy; the viewport gesture and new Space read-back remain manual |
+| Arm native luminaire placement | Partial: `LuminaireArrangementTool` rectangle/polygon/circle/line/point action buttons can be invoked on a verified disposable copy; the viewport gesture and placed luminaire read-back remain manual |
+| Render native report preview | Partial: `OutputTreeTool/aid_RenderProjectDocument` invoked and native viewer + enabled Print button checked; no PDF is saved |
 | Invoke native DIALux calculation | Partial: opt-in trigger checks exact build, active project path under the workspace working-copies folder, and a unique enabled button; observes button lifecycle only |
 | Verify native calculation completion/results | Not implemented: native PDF export/read-back is still required for result evidence |
 | Export native results and lighting IFC automatically | Not implemented |
@@ -56,7 +58,7 @@ MCP tool: \`dialux_evo_version\`
 
 ## Why native automation is still gated
 
-The installed build and owner-provided UIA trees for DIALux evo 14.1 build 5.14.1.2 are known. The captures identify the visible tool panels, their AutomationIds, enabled states and supported patterns. They do not prove the effect of geometry actions or that the Calculate button finishes a calculation. The current CI runner does not have the user's licensed DIALux desktop. A successful Python test cannot prove a live DIALux UI action.
+The installed build and owner-provided UIA trees for DIALux evo 14.1 build 5.14.1.2 are known. The captures identify the visible tool panels, action buttons, enabled states and supported patterns. The UI bridge now invokes only the captured SpaceTool/LuminaireArrangementTool actions and the OutputTree render command, after selected-tab and button verification. It still does not send the follow-up viewport gesture or read a created object back. It cannot prove that the Calculate button finishes a calculation. The current CI runner does not have the user's licensed DIALux desktop. A successful Python test cannot prove a live DIALux UI action.
 
 The repository ADRs also prohibit private API calls, reflection into vendor assemblies, injection, and decompilation-derived integrations until DIAL provides written clarification or legal advice. This implementation uses IFC/GLDF file exchange and the public Windows UI Automation surface only.
 
@@ -81,7 +83,7 @@ Run these commands in an interactive PowerShell session on the Windows machine w
 
 4. Review the output for private project titles, paths, usernames or other sensitive information before sharing it.
 
-The UI dump is read-only. It does not click, import, save, export or calculate. A separate allow-listed `select-tool` action now selects one captured tool tab and verifies its selected state; it does not change project data. The opt-in `calculate` action is available only after strict process/build/workspace path checks and one unique enabled calculation button are verified. It observes a possible disabled-to-enabled button cycle, but that cycle is not proof of successful completion or valid native results. Do not enable it on a production project.
+The UI dump is read-only. `select-tool` changes session tab context only. `dialux_invoke_tool_action` can arm an allow-listed draw command or render the native report preview after `DIALUX_AI_ALLOW_NATIVE_UI_ACTIONS=1` and the exact build/path/tab/button checks; it does not complete a viewport gesture, prove object creation or save a PDF. The separate opt-in `calculate` action observes the calculation button lifecycle, but that cycle is not proof of successful completion or valid native results. Do not enable any of these on a production project.
 
 ## Acceptance gates for native calculation
 
@@ -91,10 +93,10 @@ A version-specific calculation workflow is not considered complete until all of 
 2. Import a test IFC and verify the imported building/room structure.
 3. Verify imported surface reflectance in the DIALux UI or supported export.
 4. Import a known test luminaire and verify its photometry identity.
-5. Select the `LuminaireArrangementTool` tab and verify the selected state without changing project data.
-6. Determine whether the 3D viewport exposes a supported, stable geometry-selection/drawing surface; until proven, do not automate placement/aiming.
-7. On a disposable copy only, opt in to `dialux_run_calculation`, confirm the active document path is inside the workspace working-copies folder, and record the observed button lifecycle.
-8. Manually verify that the native calculation finished, export a native PDF report, and parse the report to verify project/building/result values.
+5. Select `SpaceTool`, invoke `aid_AddRectangleContour` on a disposable copy, manually complete a simple contour in the 3D viewport, then confirm the new Space in the Project Tree.
+6. Select `LuminaireArrangementTool`, invoke `aid_DrawPoint`, manually place one known test luminaire in the viewport, then confirm the luminaire identity and coordinates in DIALux.
+7. Select `OutputTreeTool`, invoke `aid_RenderProjectDocument`, confirm the report viewer and Print button, save a test PDF manually inside the workspace, and parse it with `dialux_read_native_report`.
+8. On a disposable copy only, opt in to `dialux_run_calculation`, record the button lifecycle, and independently verify the native calculation completed.
 9. Compare a small reference calculation and document tolerances. Repeat on a copy, interrupt a calculation, and verify that failure handling leaves the source untouched.
 
 Passing CI covers the parser, handlers and pure-Python tests. It does not satisfy the local DIALux acceptance gates above.
@@ -116,3 +118,13 @@ Current stage status:
 4. **Iteration — external implementation:** `design_optimize_facade` runs a bounded aim-point coordinate search against explicit external average-lux, uniformity and hotspot targets. It changes aim points only in the returned proposal, not in DIALux.
 
 Still not proven: native geometry placement/aiming, calculation success, native result read-back without a user-exported PDF, and automatic native report export. These remain release gates, not presumed capabilities.
+
+
+## IFC import route for DIALux evo 14.1
+
+DIAL's documented import process is a multi-step native wizard: select IFC content, choose the import processing method (new/old method from evo 13 onward) and reflectance handling, then Finish to create the imported objects in DIALux's internal data structures. In evo 14.1 multiple IFC files can be selected into one import operation, but they must use a shared coordinate system. The agent does not yet automate this wizard end-to-end; obtain and validate the step-specific UIA controls on the exact installed build before adding any Finish/commit action.
+
+- [DIALux: Tips for a successful IFC import](https://evo.support-en.dial.de/support/solutions/articles/9000118341-tips-for-a-successful-ifc-import)
+- [DIALux evo 14.1 release notes: multiple IFC models](https://www.dial.de/en-GB/news/dialux-evo-141-combine-ifc-models-and-create-custom-skies)
+
+For building imports, verify the IFC contains a coherent building/storey/space structure and the corresponding walls, slabs/floors, partitions, windows/doors and roof components. For other structures (roads, bridges, landscape), DIAL describes assigning components to the IFC Site. Import failures may be recorded by DIALux in a diagnostic text file. These requirements should be checked before automating the wizard.
