@@ -43,6 +43,7 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_invoke_tool_action` | partial | On an opt-in verified workspace copy, invokes only captured action IDs under a selected tool: space contour, luminaire arrangement or OutputTree report render. Draw/place requires a separate viewport gesture; report preview is not a PDF export |
 | `dialux_inspect_project_tree` | partial | Read-only snapshot of currently visible ProjectTreeTool list items, names/AutomationIds, expanded state and active-filter warning; it does not expand groups or clear filters |
 | `dialux_inspect_import_menu` | partial | Expands File > Import and lists visible MenuItem options; it never selects a format, opens a file or commits an import |
+| `dialux_inspect_active_luminaire` | partial | Reads visible active-luminaire identity texts and technical metadata fields; it is a catalog/panel definition, not proof of a placed instance |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
@@ -135,3 +136,8 @@ The native command invoke API is not a generic click primitive. It enforces exac
 ### IFC wizard discovery gate
 
 The owner-provided File menu dump exposes a `File` MenuItem and an expandable `Import` MenuItem. `dialux_inspect_import_menu` now expands these UI-only menus and returns the available child MenuItems. It does not select IFC or open the wizard. The next gate is to capture the actual IFC file chooser/import wizard on evo 14.1, map each step and only then add individually verified commands. DIAL's documented wizard includes model selection, import method/reflectance options and a final Finish action; Finish is the actual project-changing commit and must remain separately gated.
+
+
+### Active luminaire metadata boundary
+
+`dialux_inspect_active_luminaire` reads the currently visible LuminaireArrangementTool active-luminaire panel: identity texts, LuminaireIndex, LuminaireLabel, total luminaire flux, connected load, efficacy and selected equipment when exposed. The UIA capture labels this panel “Active luminaire”; these fields describe the active/catalog luminaire definition and do not prove an instance exists in the 3D scene. Use Project Tree presence and a native instance/property view after placement for that verification.
