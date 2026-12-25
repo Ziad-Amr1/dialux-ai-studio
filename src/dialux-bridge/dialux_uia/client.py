@@ -22,7 +22,7 @@ ALLOWED_ACTIONS = frozenset(
     {
         "status", "version", "modes", "dump", "select-mode", "select-tool",
         "open-copy", "import-luminaire", "calculate", "invoke-tool-action",
-        "inspect-project-tree",
+        "inspect-project-tree", "inspect-import-menu",
     }
 )
 DIALUX_TOOL_IDS = frozenset(
@@ -276,3 +276,8 @@ def import_luminaire_file(file_path: str | Path, **kwargs) -> dict:
 def inspect_project_tree(**kwargs) -> dict:
     """Read currently visible DIALux Project Tree items; does not expand or edit the model."""
     return run_action("inspect-project-tree", **kwargs)
+
+
+def inspect_import_menu(**kwargs) -> dict:
+    """Expand File > Import and list visible import options without selecting one."""
+    return run_action("inspect-import-menu", **kwargs)
