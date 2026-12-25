@@ -53,7 +53,10 @@ def authorize_tool(name: str, arguments: dict[str, Any], *, status: str, kind: s
     # CAPABILITY_UNSUPPORTED response; they must never be promoted by policy.
     if status == "planned":
         return args
-    if kind == "read" or name == "dialux_select_mode":
+    if kind == "read":
+        return args
+    if name == "dialux_select_mode":
+        args["user_confirmed"] = True
         return args
 
     if name == "dialux_open_working_copy":
