@@ -18,7 +18,7 @@
 | Native calculation | Opt-in button invocation on an exact-path-verified workspace copy; observes a possible disabled-to-enabled UI lifecycle | Partial; calculation success and native result values remain unverified |
 | Luminaire insertion/aiming | The DrawPoint/DrawLine/DrawRectangle etc. native commands can be armed from the selected LuminaireArrangementTool; 3D viewport gesture and object read-back are not implemented | Partial command arming; actual placement not automated |
 | Calculation surface creation | Rectangle/circle/polygon contour commands can be armed from SpaceTool; viewport gesture and resulting Space read-back are not implemented | Partial command arming; actual creation not automated |
-| Save/export automation | Native OutputTree render command can be invoked and report viewer/Print readiness checked; PDF save/export remains manual | Partial preview rendering; no automatic file export |
+| Save/export automation | Native OutputTree render command can be invoked; the Save as menu can be expanded and available formats read | Partial preview/menu discovery; save dialog and file write remain unimplemented |
 
 ## Executable MCP inventory
 
@@ -44,6 +44,7 @@ local environment opt-ins. The status prefix is included in each tool descriptio
 | `dialux_inspect_project_tree` | partial | Read-only snapshot of currently visible ProjectTreeTool list items, names/AutomationIds, expanded state and active-filter warning; it does not expand groups or clear filters |
 | `dialux_inspect_import_menu` | partial | Expands File > Import and lists visible MenuItem options; it never selects a format, opens a file or commits an import |
 | `dialux_inspect_active_luminaire` | partial | Reads visible active-luminaire identity texts and technical metadata fields; it is a catalog/panel definition, not proof of a placed instance |
+| `dialux_inspect_report_save_menu` | partial | Requires OutputTreeTool/report preview, expands the observed Save as menu and lists visible format options; does not choose a format, open a save dialog or write a file |
 | `dialux_import_luminaire_file` | partial | Submits a local photometry file through File > Import when catalog-import opt-in is enabled; placement is not included |
 | `dialux_ui_status` | partial | Reads UI/process status |
 | `dialux_launch` | partial | Launches an explicitly supplied executable only when launch opt-in is enabled |
@@ -141,3 +142,8 @@ The owner-provided File menu dump exposes a `File` MenuItem and an expandable `I
 ### Active luminaire metadata boundary
 
 `dialux_inspect_active_luminaire` reads the currently visible LuminaireArrangementTool active-luminaire panel: identity texts, LuminaireIndex, LuminaireLabel, total luminaire flux, connected load, efficacy and selected equipment when exposed. The UIA capture labels this panel “Active luminaire”; these fields describe the active/catalog luminaire definition and do not prove an instance exists in the 3D scene. Use Project Tree presence and a native instance/property view after placement for that verification.
+
+
+### Native report Save as menu discovery
+
+`dialux_inspect_report_save_menu` requires the selected `OutputTreeTool`, a confirmed `StiWpfViewerControl`, an enabled `ButtonPrintDocument`, and one unique `MenuSaveAs` Menu with one child MenuItem visibly labelled `Save as...`. It expands that menu if the UIA pattern permits and returns visible nested MenuItems. It does not choose a format, open a file dialog or write a PDF. Once the owner supplies the observed format-option IDs and save-dialog UIA dump, a separate workspace-confined save operation can be designed and tested.
