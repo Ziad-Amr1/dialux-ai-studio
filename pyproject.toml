@@ -1,14 +1,39 @@
 # No model/provider runtime dependencies; defusedxml hardens GLDF XML parsing.
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "dialux-ai-studio"
 version = "0.0.0"
 description = "AI automation and MCP integration layer for DIALux evo (pre-alpha)"
 requires-python = ">=3.11"
-dependencies = ["defusedxml>=0.7.1", "mcp>=2,<3", "jsonschema>=4.20"]
+dependencies = [
+  "defusedxml>=0.7.1",
+  "mcp>=2,<3",
+  "jsonschema>=4.20",
+  "pypdf>=4",
+  "jinja2>=3",
+]
+
+[project.scripts]
+dialux-ai = "dialux_cli:main"
 
 [project.optional-dependencies]
 dev = ["ruff>=0.5", "pytest>=8", "mypy>=1.10"]
-report = ["pypdf>=4", "jinja2>=3"]
+
+[tool.setuptools.packages.find]
+where = [
+  "src/agent-runtime",
+  "src/project-engine",
+  "src/reporting",
+  "src/dialux-bridge",
+  "src/geometry-engine",
+  "src/lighting-engine",
+  "src/mcp-server",
+  "src/cli",
+]
+namespaces = false
 
 [tool.ruff]
 line-length = 100
@@ -27,7 +52,7 @@ known-first-party = ["dialux_agent", "dialux_project", "dialux_probe", "dialux_u
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src/agent-runtime", "src/project-engine", "src/dialux-bridge", "src/geometry-engine", "src/reporting", "src/lighting-engine", "src/mcp-server"]
+pythonpath = ["src/agent-runtime", "src/project-engine", "src/dialux-bridge", "src/geometry-engine", "src/reporting", "src/lighting-engine", "src/mcp-server", "src/cli"]
 markers = [
   "integration: needs a local DIALux installation",
   "compatibility: version-matrix checks",
