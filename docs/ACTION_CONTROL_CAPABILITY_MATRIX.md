@@ -81,7 +81,7 @@ native write actions.
 
 ## Verification required on the user's Windows workstation
 
-1. Install the SDK: `python -m pip install "mcp>=1.0.0" defusedxml`.
+1. Install the SDK: `python -m pip install "mcp>=2,<3" jsonschema defusedxml`.
 2. Start the server from the repository root: `python scripts/run_dialux_mcp.py`.
 3. Connect an MCP client over stdio and confirm the tool list matches the executable inventory.
 4. Invoke `dialux_list_capabilities`; confirm native write tools remain planned.

@@ -21,7 +21,7 @@ Native DIALux calculations only.
 Install the MCP SDK and project parser dependency:
 
 ```powershell
-python -m pip install 'mcp>=1.0.0' defusedxml
+python -m pip install 'mcp>=2,<3' jsonschema defusedxml
 python scripts/run_dialux_mcp.py
 ```
 
