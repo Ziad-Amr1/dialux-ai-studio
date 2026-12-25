@@ -123,3 +123,32 @@ def test_import_luminaire_file_rejects_unknown_extension(tmp_path, fake_env):
 
     with pytest.raises(client.UiaError):
         client.import_luminaire_file(unsupported)
+
+
+def test_select_tool_uses_exact_allowlisted_automation_id(fake_env):
+    result = client.select_tool("SpaceTool", process_id=31128)
+
+    assert result == {"ok": True, "action": "select-tool"}
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "select-tool"
+    assert argv[argv.index("-ToolId") + 1] == "SpaceTool"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_select_tool_rejects_unobserved_automation_id(fake_env):
+    with pytest.raises(client.UiaError, match="not allow-listed"):
+        client.select_tool("Save")
+
+
+def test_calculation_wait_is_bounded_and_passed_to_power_shell(fake_env):
+    client.calculate(wait_seconds=45, process_id=31128)
+
+    argv = fake_env["argv"]
+    assert argv[argv.index("-Action") + 1] == "calculate"
+    assert argv[argv.index("-WaitSeconds") + 1] == "45"
+    assert argv[argv.index("-ProcessId") + 1] == "31128"
+
+
+def test_calculation_wait_rejects_unbounded_values(fake_env):
+    with pytest.raises(client.UiaError, match="between 1 and 600"):
+        client.calculate(wait_seconds=601)
