@@ -2,7 +2,7 @@
 
 AI automation and MCP integration layer for **DIALux evo** â€” *pre-alpha; local lighting tools and stdio MCP server.*
 
-> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
+> **Honest status:** the repository includes a stdio MCP server, local catalog/photometry tools, external lighting calculations, IFC material inspection, PDF report parsing, and a limited UIA bridge for status/version/mode selection/opening a working copy and submitting local photometry files through File > Import after confirmation. It does not yet create native calculation surfaces, place or aim luminaires, run native calculations, or export native reports automatically. Native DIALux writes remain unavailable until version-specific UI actions are verified.
 > Facade calculations are external estimates; see [`docs/FACADE_LIGHTING_ENGINE_V1.md`](docs/FACADE_LIGHTING_ENGINE_V1.md) and [`docs/EVO_14_1_AUTOMATION_STATUS.md`](docs/EVO_14_1_AUTOMATION_STATUS.md).
 
 ## Target
@@ -42,8 +42,10 @@ python scripts/dialux_ai.py propose 10 8 --surface exterior --strategy exterior_
 python scripts/dialux_ai.py call design_propose_layout --arguments-file args.json
 python scripts/dialux_ai.py ui --action status      # Windows interactive desktop only
 python scripts/run_dialux_mcp.py                  # stdio MCP server
+python scripts/dialux_ai.py call dialux_import_luminaire_file --arguments-file import-luminaire.json
 # MCP: bim_inspect_ifc_materials / bim_propose_material_plan inspect IFC materials
 # MCP: dialux_evo_version checks the running DIALux build (read-only)
+# Luminaire import JSON requires file_path + user_confirmed=true; process_id is optional.
 # Inspect IFC materials and current explicit reflectance values (read-only)
 python scripts/dialux_ai.py call bim_inspect_ifc_materials --arguments '{\"ifc_path\": \"C:/projects/model.ifc\"}'
 # Produce an approval-only material/reflectance proposal (no changes are applied)
