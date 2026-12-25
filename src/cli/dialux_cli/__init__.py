@@ -202,15 +202,25 @@ def cmd_ui(args) -> int:
     from dialux_uia import UiaError, run_action
 
     try:
+        work_dir = args.work_dir
+        if args.action == "open-copy":
+            from dialux_mcp.execution_policy import ExecutionPolicyError, authorize_tool
+
+            authorized = authorize_tool(
+                "dialux_open_working_copy",
+                {"project_path": args.evo, "work_dir": work_dir},
+                status="partial",
+                kind="action",
+            )
+            work_dir = authorized["work_dir"]
         result = run_action(
             args.action,
             mode=args.mode,
             evo=args.evo,
-            work_dir=args.work_dir,
-            allow_original=args.allow_original,
+            work_dir=work_dir,
             timeout_s=args.timeout,
         )
-    except UiaError as exc:
+    except (UiaError, ExecutionPolicyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     _write_json(result, args.out)
@@ -466,7 +476,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode")
     p.add_argument("--evo")
     p.add_argument("--work-dir")
-    p.add_argument("--allow-original", action="store_true")
     p.add_argument("--timeout", type=float, default=120.0)
     p.add_argument("-o", "--out")
     p.set_defaults(func=cmd_ui)
