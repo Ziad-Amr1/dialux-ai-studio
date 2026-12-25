@@ -64,7 +64,7 @@ DIALUX_TOOL_IDS = frozenset(
         "ObtrusiveLightTool",
     }
 )
-const DIALUX_TOOL_ACTIONS = {
+DIALUX_TOOL_ACTIONS = {
     "LuminaireArrangementTool": frozenset(
         {
             "aid_DrawRectangle",
